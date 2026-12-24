@@ -2,7 +2,7 @@
 // 役と点＝yaku.js、対局の進行＝engine.js、部屋と通信＝room.js、牌と人の絵＝hai.js、文＝words.js
 (() => {
 'use strict';
-const VER = 1, API_WEB = 'https://script.google.com/macros/s/AKfycbweqHcJ1h8VWSUajkLBRH2KvP8agJP1dnTV05ad05KDpI6vwYaKNQoa1eOixhgdYApe5A/exec';                         // API_WEB＝公開した時の中継係の宛先（空の間は、公開ページでは練習だけ）
+const VER = 2, API_WEB = 'https://script.google.com/macros/s/AKfycbweqHcJ1h8VWSUajkLBRH2KvP8agJP1dnTV05ad05KDpI6vwYaKNQoa1eOixhgdYApe5A/exec';                         // API_WEB＝公開した時の中継係の宛先（空の間は、公開ページでは練習だけ）
 const DEV = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), API = DEV ? '/api' : API_WEB;
 const E = JAN, J = JYAKU, CAST = HAI.CAST, TAU = Math.PI * 2, R = HAI.R, $ = id => document.getElementById(id);
 const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
@@ -22,7 +22,7 @@ const save = () => { if (!P.test) store('aojan_me', P); }; save();
 // ---------- 音 ----------
 let ac = null;
 function audio() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); AOBGM.start(ac); AOBGM.set('lantern'); AOBGM.on(P.bgm); } catch (e) { return; } } if (ac.state === 'suspended') ac.resume(); }
-addEventListener('pointerdown', audio, true);
+addEventListener('pointerdown', audio, true); addEventListener('pointerdown', e => { if (HANABI.showing && !e.target.closest('button,.pop.on')) HANABI.skip(); });
 function tone(f, d, v, delay = 0, type = 'sine', to = f) { if (!ac || !P.se || document.hidden) return; const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to !== f) o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d + 0.03); }
 let nb = null; function tick(f, d, v, delay = 0) { if (!ac || !P.se || document.hidden) return; if (!nb) { nb = ac.createBuffer(1, 4410, 44100); const a = nb.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; } const t = ac.currentTime + delay, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 2.4; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(b); b.connect(g); g.connect(ac.destination); s.start(t); s.stop(t + d); }
 const hz = n => 440 * Math.pow(2, (n - 69) / 12), seq = (l, d, v, type) => l.forEach((n, i) => tone(hz(n), 0.32, v, i * d, type || 'triangle'));
@@ -31,6 +31,7 @@ const snd = {
   turn: () => { tone(880, 0.12, 0.05); tone(1318, 0.18, 0.05, 0.09); }, ask: () => { tone(1046, 0.1, 0.07, 0, 'triangle'); tone(1396, 0.16, 0.07, 0.1, 'triangle'); },
   call: () => { tick(900, 0.09, 0.6); tone(440, 0.14, 0.12, 0, 'triangle', 660); }, riichi: () => seq([64, 69, 73, 76, 81], 0.07, 0.1), win: () => { seq([72, 76, 79, 84, 79, 84, 88], 0.09, 0.12); tone(hz(48), 0.7, 0.14, 0.02, 'triangle'); }, big: () => { seq([60, 67, 72, 76, 79, 84, 88, 91, 96], 0.1, 0.13); tone(hz(36), 1.4, 0.18, 0, 'triangle'); },
   draws: () => seq([67, 64, 60], 0.16, 0.08), deal: () => { for (let i = 0; i < 6; i++) tick(1700 + i * 130, 0.04, 0.25, i * 0.06); }, stamp: () => { tone(1174, 0.09, 0.06); tone(1568, 0.12, 0.05, 0.07); }, bang: () => { tone(150, 0.35, 0.06, 0, 'triangle', 45); },
+  up: () => tone(rnd(620, 760), 0.62, 0.016, 0, 'sine', rnd(1700, 2100)), boom: (r, k) => { const v = clamp(r * 0.55, 0.08, 0.24); tone(135, 0.55, v, 0, 'triangle', 38); tick(420, 0.22, v * 2.2, 0.01); if (k === 'spark' || k === 'willow') for (let i = 0; i < 9; i++) tick(rnd(3200, 5200), 0.03, 0.1, 0.35 + i * 0.07 + rnd(0, 0.05)); },
   yaku: i => tone(hz(76 + [0, 2, 4, 7, 9, 12, 14, 16][i % 8]), 0.2, 0.07, 0, 'triangle'),
 };
 
@@ -41,7 +42,7 @@ const S = () => room.S, mySeat = () => S() ? S().seats.findIndex(s => s.id === P
 const label = s => { const x = S().seats[s]; return x.cpu ? CAST[x.char].name : x.name; };
 const isAuto = s => S().seats[s].cpu || S().seats[s].away;
 
-function reset() { room = ROOM.fresh(); pos = 0; pred = []; sentQ = -1; sel = null; mode = ''; tip = null; resShown = 0; fx.fly = null; fx.cut = null; fx.bub = []; thinkQ = ''; holdUntil = 0; }
+function reset() { room = ROOM.fresh(); pos = 0; pred = []; sentQ = -1; sel = null; mode = ''; tip = null; resShown = 0; fx.fly = null; fx.cut = null; fx.bub = []; thinkQ = ''; holdUntil = 0; HANABI.stop(); }
 function rebuild() {                                 // はじめから流し直して、今のところまで一気に進める
   room = ROOM.fresh(); pos = 0; pred = []; catchUp(); sentQ = -1; sel = null; mode = ''; tip = null; fx.fly = null;
 }
@@ -83,12 +84,17 @@ function show() {
     else if (o.e === 'away') toast(label(o.s) + 'さんは「おまかせ」中です'); else if (o.e === 'back') toast(label(o.s) + 'さんがもどりました');
     else if (o.e === 'end') {
       const r = o.r; mode = ''; sel = null;
-      if (r.wins) { const top = r.wins.some(w => w.v.yakuman); r.wins.forEach((w, i) => setTimeout(() => cut(w.s, top ? '役満！' : r.type === 'tsumo' ? 'ツモ！' : 'ロン！', 'win', 1700), i * 900)); top ? snd.big() : snd.win(); if (navigator.vibrate) navigator.vibrate(60); AOBGM.set('star'); AOBGM.drums(top ? 2 : 1); burst(top ? 5 : 2); hold(1800 + (r.wins.length - 1) * 900); }
+      if (r.wins) { const top = r.wins.some(w => w.v.yakuman); r.wins.forEach((w, i) => setTimeout(() => cut(w.s, top ? '役満！' : r.type === 'tsumo' ? 'ツモ！' : 'ロン！', 'win', 1700), i * 900)); top ? snd.big() : snd.win(); if (navigator.vibrate) navigator.vibrate(60); AOBGM.set('star'); AOBGM.drums(top ? 2 : 1); hanabi(r, 1.55 + (r.wins.length - 1) * 0.9); hold(1800 + (r.wins.length - 1) * 900); }
       else { fx.cut = { text: r.name, t0: now(), dur: 1500, kind: 'name' }; snd.draws(); hold(1500); }
       resShown = -1;
     } else if (o.e === 'over') { resShown = 0; $('res').classList.remove('on'); fin(); }
   }
   s.out = []; key = '';
+}
+// あがった時の花火大会。手が高いほど、長くにぎやかになる（絵と音だけで、進行には関わらない）
+function hanabi(r, wait) {
+  const s = S(), best = r.wins.reduce((a, w) => w.v.pay > a.v.pay ? w : a), v = best.v, level = v.yakuman ? 3 : ({ 満貫: 1, 跳満: 1 })[v.rank] || (v.rank ? 2 : 0), won = r.wins.map(w => w.s), nm = won.length > 2 ? '3人そろって' : won.map(i => label(i) + 'さん').join('と') + 'の';
+  HANABI.start({ wait, level, fast: P.fast, calm, col: CAST[s.seats[best.s].char].col, cast: s.seats.map((x, i) => ({ char: x.char, win: won.includes(i) })), title: nm + (level ? (v.yakuman ? ' 役満' : ' ' + v.rank) + '大花火！' : ' 花火！'), up: snd.up, bang: snd.boom, end: () => { if (level && screen === 'game') burst(1); } });
 }
 const pick = (l, n) => l[Math.abs(n) % l.length], kyokuName = s => '東南西北'[E.roundWind(s)] + '一二三四'[s.kyoku % 4] + '局';
 function cut(s, text, kind, dur) { fx.cut = { s, text, t0: now(), dur, kind, char: S().seats[s].char }; }
@@ -199,7 +205,7 @@ function park(t) {
 }
 let lt = now(); function frame() {
   requestAnimationFrame(frame); const n = now(), dt = Math.min(0.05, (n - lt) / 1000); if (dt < 0.012) return; lt = n; const t = n / 1000; try { pump(); } catch (e) { if (DEV) throw e; }
-  g.setTransform(D, 0, 0, D, 0, 0); f.setTransform(D, 0, 0, D, 0, 0); f.clearRect(0, 0, W, H); sky(t); if (screen === 'game') { table(t); hand(t); overlay(t); } else park(t); sparks(dt); for (const a of avs) if (a.cv.isConnected) a.draw(t); else a.dead = true; avs = avs.filter(a => !a.dead);
+  g.setTransform(D, 0, 0, D, 0, 0); f.setTransform(D, 0, 0, D, 0, 0); f.clearRect(0, 0, W, H); sky(t); if (screen === 'game') { table(t); hand(t); overlay(t); } else park(t); if (HANABI.on && (screen !== 'game' || !S() || S().phase !== 'end')) HANABI.stop(); HANABI.step(dt, f, W, H, t, HAI.who, txt); sparks(dt); for (const a of avs) if (a.cv.isConnected) a.draw(t); else a.dead = true; avs = avs.filter(a => !a.dead);
 }
 let avs = []; function avatar(char, w, h, z, mv, eye, talk) { const c = el('canvas'), d = 2, t0 = now(); c.width = w * d; c.height = h * d; const q = c.getContext('2d'), one = t => { q.setTransform(d, 0, 0, d, 0, 0); q.clearRect(0, 0, w, h); const e = (now() - t0) / 1000; HAI.who(q, char, w / 2, h - 5, z, mv, e, t + char, eye, talk && e < 1.8 ? 0.3 + 0.7 * Math.abs(Math.sin(t * 15)) : 0); }; setTimeout(() => avs.push({ cv: c, draw: one }), 0); one(1); return c; }
 
@@ -214,7 +220,7 @@ function waiting() { const s = S(); if (!s) return []; if (s.phase === 'act') re
 const kinds = (ids, w) => { const e = el('span', 'tl'); ids.forEach(q => e.append(HAI.el(q, w))); return e; };
 function sync() {
   if (screen === 'lobby') { lobby(); return; } const s = S(); if (!s) { if (screen === 'game') go('lobby'); return; } me = mySeat(); const w = waiting(), wk = s.no + '/' + s.q + '/' + w.join(); if (wk !== waitKey) { waitKey = wk; waitAt = now(); } const late = now() - waitAt > 30000, busy = now() < holdUntil;
-  if (s.phase === 'end' && !busy && resShown <= 0 && !fx.cut) { resShown = 1; result(0); } if (s.phase === 'end' && s.ok[me] === 0 && resShown > 0 && now() - waitAt > 60000 && sentQ !== s.q) play('n');
+  if (s.phase === 'end' && !busy && resShown <= 0 && !fx.cut && !HANABI.on) { resShown = 1; result(0); } if (s.phase === 'end' && s.ok[me] === 0 && resShown > 0 && now() - waitAt > 60000 && sentQ !== s.q) play('n');
   const k = [s.no, s.q, s.phase, s.turn, sel, mode, tip, sentQ, late, busy && s.phase !== 'act', w.join(), me, me >= 0 && s.seats[me].away, P.hint, Object.keys(s.ans).length, hiddenHint].join('|'); if (k === key) return; key = k;
   const A = $('act'), T = $('stat'); A.replaceChildren(); T.replaceChildren(); const d = $('dora'); d.replaceChildren(el('span', '', 'ドラ')); E.doraInd(s).forEach(q => { const x = J.doraOf(q >> 2); d.append(HAI.el(x * 4 + (x < 27 && x % 9 === 4 ? 1 : 0), 21)); });
   $('back').classList.toggle('on', me >= 0 && s.seats[me].away && s.phase !== 'over'); if (s.phase === 'end') { waitNote(); return; } if (me < 0 || s.phase === 'over') return;
@@ -344,5 +350,5 @@ function help(tab = 0) {
 size(); go('title'); requestAnimationFrame(frame);
 const redraw = () => { HAI.clear(); key = ''; lobbyKey = ''; }; if (document.fonts && document.fonts.load) document.fonts.load('800 20px "Kaisei Decol"', '一二三四五六七八九萬東南西北白發中').then(redraw).catch(() => {});
 { const m = location.hash.match(/[#&]r=(\d{4})/); if (m) { history.replaceState(null, '', location.pathname + location.search); if (P.name && API) enter($('jGo'), m[1]); else { $('msg').textContent = `なまえとキャラを決めて「部屋にはいる」を押してください（番号 ${m[1]}）`; const j = $('bJoin'); j.addEventListener('click', () => { if (P.name) { $('code').value = m[1]; } }); } } }
-if (DEV) window.__game = { P, link, fx, E, get S() { return S(); }, get me() { return me; }, get room() { return room; }, get screen() { return screen; }, get L() { return L; }, get zones() { return zones; }, get pred() { return pred; }, get pos() { return pos; }, get sentQ() { return sentQ; }, get holdUntil() { return holdUntil; }, play, act, waiting, solo, leave, enter, pump, result, fin, isAuto };
+if (DEV) window.__game = { P, link, fx, E, hanabi, snd, get S() { return S(); }, get me() { return me; }, get room() { return room; }, get screen() { return screen; }, get L() { return L; }, get zones() { return zones; }, get pred() { return pred; }, get pos() { return pos; }, get sentQ() { return sentQ; }, get holdUntil() { return holdUntil; }, play, act, waiting, solo, leave, enter, pump, result, fin, isAuto };
 })();

@@ -2,7 +2,7 @@
 // 役と点＝yaku.js、対局の進行＝engine.js、部屋と通信＝room.js、牌と人の絵＝hai.js、文＝words.js
 (() => {
 'use strict';
-const VER = 3, API_WEB = 'https://script.google.com/macros/s/AKfycbweqHcJ1h8VWSUajkLBRH2KvP8agJP1dnTV05ad05KDpI6vwYaKNQoa1eOixhgdYApe5A/exec';                         // API_WEB＝公開した時の中継係の宛先（空の間は、公開ページでは練習だけ）
+const VER = 4, API_WEB = 'https://script.google.com/macros/s/AKfycbweqHcJ1h8VWSUajkLBRH2KvP8agJP1dnTV05ad05KDpI6vwYaKNQoa1eOixhgdYApe5A/exec';                         // API_WEB＝公開した時の中継係の宛先（空の間は、公開ページでは練習だけ）
 const DEV = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), API = DEV ? '/api' : API_WEB;
 const E = JAN, J = JYAKU, CAST = HAI.CAST, TAU = Math.PI * 2, R = HAI.R, $ = id => document.getElementById(id);
 const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
@@ -22,9 +22,11 @@ const save = () => { if (!P.test) store('aojan_me', P); }; save();
 // ---------- 音 ----------
 let ac = null;
 function audio() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); AOBGM.start(ac); AOBGM.set('lantern'); AOBGM.on(P.bgm); } catch (e) { return; } } if (ac.state === 'suspended') ac.resume(); }
-addEventListener('pointerdown', audio, true); addEventListener('pointerdown', e => { if (HANABI.showing && !e.target.closest('button,.pop.on')) HANABI.skip(); });
-function tone(f, d, v, delay = 0, type = 'sine', to = f) { if (!ac || !P.se || document.hidden) return; const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to !== f) o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d + 0.03); }
-let nb = null; function tick(f, d, v, delay = 0) { if (!ac || !P.se || document.hidden) return; if (!nb) { nb = ac.createBuffer(1, 4410, 44100); const a = nb.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; } const t = ac.currentTime + delay, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 2.4; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(b); b.connect(g); g.connect(ac.destination); s.start(t); s.stop(t + d); }
+addEventListener('pointerdown', audio, true); addEventListener('pointerdown', e => { if (e.target.closest('button,.pop.on')) return; if (HANABI.showing) HANABI.skip(); else WAZA.skip(); });
+let mixer = null; function bus() { if (!mixer) { mixer = ac.createDynamicsCompressor(); mixer.threshold.value = -14; mixer.ratio.value = 6; mixer.connect(ac.destination); } return mixer; }   // 音が重なっても割れないようにする
+function tone(f, d, v, delay = 0, type = 'sine', to = f) { if (!ac || !P.se || document.hidden) return; const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to !== f) o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(bus()); o.start(t); o.stop(t + d + 0.03); }
+let nb = null; function tick(f, d, v, delay = 0) { if (!ac || !P.se || document.hidden) return; if (!nb) { nb = ac.createBuffer(1, 4410, 44100); const a = nb.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; } const t = ac.currentTime + delay, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 2.4; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(b); b.connect(g); g.connect(bus()); s.start(t); s.stop(t + d); }
+function swish(f0, f1, d, v, delay = 0) { if (!ac || !P.se || document.hidden) return; tick(1000, 0.001, 0.0002); const t = ac.currentTime + delay, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = nb; s.loop = true; b.type = 'bandpass'; b.Q.value = 1.3; b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(f1, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + d * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(b); b.connect(g); g.connect(bus()); s.start(t); s.stop(t + d + 0.02); }
 const hz = n => 440 * Math.pow(2, (n - 69) / 12), seq = (l, d, v, type) => l.forEach((n, i) => tone(hz(n), 0.32, v, i * d, type || 'triangle'));
 const snd = {
   tap: () => tick(2600, 0.035, 0.22), pick: () => tick(3200, 0.03, 0.16), draw: () => tick(1900, 0.04, 0.12), cut: () => { tick(2100, 0.05, 0.55); tone(620, 0.05, 0.07, 0, 'sine', 380); },
@@ -32,6 +34,11 @@ const snd = {
   call: () => { tick(900, 0.09, 0.6); tone(440, 0.14, 0.12, 0, 'triangle', 660); }, riichi: () => seq([64, 69, 73, 76, 81], 0.07, 0.1), win: () => { seq([72, 76, 79, 84, 79, 84, 88], 0.09, 0.12); tone(hz(48), 0.7, 0.14, 0.02, 'triangle'); }, big: () => { seq([60, 67, 72, 76, 79, 84, 88, 91, 96], 0.1, 0.13); tone(hz(36), 1.4, 0.18, 0, 'triangle'); },
   draws: () => seq([67, 64, 60], 0.16, 0.08), deal: () => { for (let i = 0; i < 6; i++) tick(1700 + i * 130, 0.04, 0.25, i * 0.06); }, stamp: () => { tone(1174, 0.09, 0.06); tone(1568, 0.12, 0.05, 0.07); }, bang: () => { tone(150, 0.35, 0.06, 0, 'triangle', 45); },
   up: () => tone(rnd(620, 760), 0.62, 0.016, 0, 'sine', rnd(1700, 2100)), boom: (r, k) => { const v = clamp(r * 0.55, 0.08, 0.24); tone(135, 0.55, v, 0, 'triangle', 38); tick(420, 0.22, v * 2.2, 0.01); if (k === 'spark' || k === 'willow') for (let i = 0; i < 9; i++) tick(rnd(3200, 5200), 0.03, 0.1, 0.35 + i * 0.07 + rnd(0, 0.05)); },
+  // 演出（waza.js）の音： don＝たたきつけ shu＝風を切る rise＝ためる bari＝稲妻 kira＝きらり stick＝棒が落ちる fan＝決め gan＝がっくり kachi＝牌が合わさる talk＝人ごとの声の高さで、しゃべる音
+  don: p => { tone(150, 0.42, 0.3 * p, 0, 'triangle', 32); tone(70, 0.5, 0.26 * p, 0, 'sine', 28); tick(260, 0.1, 1.3 * p); tick(1500, 0.05, 0.6 * p); }, shu: n => { swish(n ? 500 : 300, n ? 5200 : 2600, n ? 0.22 : 0.34, 0.34); }, rise: () => { swish(240, 4200, 0.46, 0.4); tone(90, 0.46, 0.05, 0, 'sawtooth', 520); },
+  bari: () => { for (let i = 0; i < 7; i++) tick(rnd(1400, 5200), 0.045, rnd(0.5, 0.9), i * 0.028); tone(1100, 0.3, 0.05, 0, 'sawtooth', 48); swish(5000, 300, 0.4, 0.4, 0.03); }, kira: () => [96, 100, 103, 108].forEach((n, i) => tone(hz(n), 0.4, 0.035, i * 0.045)), stick: () => { tone(1760, 0.2, 0.09, 0, 'triangle'); tone(2637, 0.3, 0.05, 0.01); tick(3400, 0.05, 0.5); },
+  fan: n => { const l = [[45, 52, 57, 64], [48, 55, 60, 64, 67, 72], [48, 55, 60, 64, 67, 72, 76, 79]][n]; l.forEach((m, i) => { tone(hz(m), 0.75, 0.075, 0, i % 2 ? 'triangle' : 'sawtooth'); tone(hz(m + 12), 0.5, 0.03, 0.12 + i * 0.05, 'triangle'); }); }, gan: () => [58, 57, 56, 51].forEach((n, i) => tone(hz(n), i > 2 ? 0.6 : 0.2, 0.09, i * 0.15, 'triangle', i > 2 ? hz(46) : hz(n))), kachi: n => { for (let i = 0; i < n; i++) tick(2300 + i * 200, 0.05, 0.6, i * 0.028); },
+  talk: (c, text) => { const m = CAST[c], n = Math.min(12, Math.ceil(text.length / 1.7)); for (let i = 0; i < n; i++) { const f = m.voice * (c === 0 ? 1.5 : 1) * Math.pow(2, [0, 3, -2, 5, 1, 4][(i * 5 + text.charCodeAt(i % text.length)) % 6] / 12); tone(f, 0.075, m.wave === 'square' ? 0.03 : 0.055, i * 0.068, m.wave, f * 1.1); } },
   yaku: i => tone(hz(76 + [0, 2, 4, 7, 9, 12, 14, 16][i % 8]), 0.2, 0.07, 0, 'triangle'),
 };
 
@@ -42,7 +49,7 @@ const S = () => room.S, mySeat = () => S() ? S().seats.findIndex(s => s.id === P
 const label = s => { const x = S().seats[s]; return x.cpu ? CAST[x.char].name : x.name; };
 const isAuto = s => S().seats[s].cpu || S().seats[s].away;
 
-function reset() { room = ROOM.fresh(); pos = 0; pred = []; sentQ = -1; sel = null; mode = ''; tip = null; resShown = 0; fx.fly = null; fx.cut = null; fx.bub = []; thinkQ = ''; holdUntil = 0; HANABI.stop(); }
+function reset() { room = ROOM.fresh(); pos = 0; pred = []; sentQ = -1; sel = null; mode = ''; tip = null; resShown = 0; fx.fly = null; fx.cut = null; fx.bub = []; thinkQ = ''; holdUntil = 0; HANABI.stop(); WAZA.stop(); }
 function rebuild() {                                 // はじめから流し直して、今のところまで一気に進める
   room = ROOM.fresh(); pos = 0; pred = []; catchUp(); sentQ = -1; sel = null; mode = ''; tip = null; fx.fly = null;
 }
@@ -52,7 +59,7 @@ function pump() {                                    // 1こまごとに呼ば�
   if (screen !== 'lobby' && screen !== 'game') return; const t = now();
   while (pred.length && pos < link.log.length) { const ev = link.log[pos]; if (ev[0] === 'M') { stamp(ev); pos++; continue; } if (ROOM.same(ev, pred[0])) { pred.shift(); pos++; } else { rebuild(); break; } }
   if (link.log.length - pos > 7 && !link.local) { catchUp(); }
-  if (t >= holdUntil && !(document.hidden && link.local)) {
+  if (t >= holdUntil && !WAZA.big && !(document.hidden && link.local)) {
     const s = S(), a = s && s.phase !== 'over' ? E.auto(s) : null; if (s && s.phase === 'over' && screen === 'game' && me >= 0 && !$('fin').classList.contains('on')) { $('res').classList.remove('on'); fin(); }
     if (a) {
       const k = s.no + '/' + s.q + '/' + a[1]; if (thinkQ !== k) { thinkQ = k; const mine = a[1] === me; let d = a[2] === 'p' || a[2] === 'n' ? 0 : s.phase === 'claim' ? 380 : mine ? 420 : 560 + (s.level ? rnd(0, 380) : rnd(0, 260)); if (P.fast) d *= 0.4; thinkAt = t + d; }
@@ -75,21 +82,31 @@ function hold(ms) { holdUntil = Math.max(holdUntil, now() + (P.fast ? ms * 0.55 
 function show() {
   const s = S(); if (!s) return; me = mySeat();
   for (const o of s.out) {
-    if (o.e === 'deal') { fx.deal = now(); fx.cut = { text: kyokuName(s), t0: now(), dur: 1300, kind: 'name' }; snd.deal(); hold(1300); AOBGM.set('walk'); resShown = 0; $('res').classList.remove('on'); }
+    if (o.e === 'deal') { WAZA.stop(); fx.deal = now(); fx.cut = { text: kyokuName(s), t0: now(), dur: 1300 }; snd.deal(); hold(1300); AOBGM.set('walk'); resShown = 0; $('res').classList.remove('on'); }
     else if (o.e === 'draw') { snd.draw(); if (o.s === me && !s.seats[me].away) { fx.drawn = now(); snd.turn(); } hold(o.s === me ? 60 : 120); }
     else if (o.e === 'discard' || o.e === 'riichi') {
-      fx.fly = { s: o.s, t: o.t, t0: now(), from: o.s === me ? lastXY : null }; snd.cut(); hold(o.e === 'riichi' ? 1500 : 300);
-      if (o.e === 'riichi') { cut(o.s, 'リーチ！', 'riichi', 1500); snd.riichi(); bubble(o.s, pick(WORDS.riichi[s.seats[o.s].char], s.no + o.s), 3200); AOBGM.set('castle'); AOBGM.drums(1); }
-    } else if (o.e === 'call') { const w = { pon: 'ポン！', chi: 'チー！', kan: 'カン！', ankan: 'カン！', kakan: 'カン！' }[o.k]; fx.shout = { s: o.s, text: w, t0: now() }; snd.call(); hold(750); }
+      fx.fly = { s: o.s, t: o.t, t0: now(), from: o.s === me ? lastXY : null }; snd.cut(); hold(300);
+      if (o.e === 'riichi') { const line = say('riichi', o.s); waza('riichi', o.s, { line, end: () => { if (screen === 'game') bubble(o.s, line, 2400); } }); AOBGM.set('castle'); AOBGM.drums(1); }
+    } else if (o.e === 'call') { const k = o.k === 'pon' || o.k === 'chi' ? o.k : 'kan', ms = s.meld[o.s], m = (o.k === 'kakan' && ms.filter(x => x.add != null).pop()) || ms[ms.length - 1]; waza(k, o.s, { at: callXY(o.s), tiles: m ? m.t.slice() : [] }); bubble(o.s, say(k, o.s), 1900); hold(k === 'kan' ? 1300 : 850); }
     else if (o.e === 'away') toast(label(o.s) + 'さんは「おまかせ」中です'); else if (o.e === 'back') toast(label(o.s) + 'さんがもどりました');
     else if (o.e === 'end') {
       const r = o.r; mode = ''; sel = null;
-      if (r.wins) { const top = r.wins.some(w => w.v.yakuman); r.wins.forEach((w, i) => setTimeout(() => cut(w.s, top ? '役満！' : r.type === 'tsumo' ? 'ツモ！' : 'ロン！', 'win', 1700), i * 900)); top ? snd.big() : snd.win(); if (navigator.vibrate) navigator.vibrate(60); AOBGM.set('star'); AOBGM.drums(top ? 2 : 1); hanabi(r, 1.55 + (r.wins.length - 1) * 0.9); hold(1800 + (r.wins.length - 1) * 900); }
-      else { fx.cut = { text: r.name, t0: now(), dur: 1500, kind: 'name' }; snd.draws(); hold(1500); }
+      if (r.wins) { const top = r.wins.some(w => w.v.yakuman); AOBGM.set('star'); AOBGM.drums(top ? 2 : 1); win(r, 0); }
+      else { fx.cut = { text: r.name, t0: now(), dur: 1500 }; snd.draws(); hold(1500); }
       resShown = -1;
     } else if (o.e === 'over') { resShown = 0; $('res').classList.remove('on'); fin(); }
   }
   s.out = []; key = '';
+}
+// 演出（waza.js）を始める。人の場所・セリフ・音をそろえて渡す
+const pickAt = s => S().no * 7 + S().q + s * 3, say = (k, i) => pick(WORDS[k][S().seats[i].char], pickAt(i));
+function seatXY(i) { const { x, y, t } = L.tb, h = t / 2, u = t / 390, [sx, sy] = CORNER[rel(i)]; return [x + (sx > 0 ? 89 * u : -h + 30 * u), y + (sy > 0 ? 91 * u : -h + 32 * u)]; }
+function callXY(i) { const { x, y, t } = L.tb, u = t / 390, [a, b] = [[0, 118], [92, 0], [0, -112], [-92, 0]][rel(i)]; return [clamp(x + a * u, 128 * u, W - 128 * u), y + b * u]; }
+function waza(kind, i, o) { const s = S(), c = s.seats[i].char; fx.cut = null; WAZA.start({ kind, s: i, char: c, name: label(i), n: s.no + i, from: seatXY(i), mid: [L.tb.x, L.tb.y], fast: P.fast, calm, snd, ...o }); }
+function win(r, n) {                                 // あがり：人ごとに順番に見せて、最後に花火へ
+  const s = S(), w = r.wins[n], v = w.v, c = s.seats[w.s].char, ron = r.from >= 0, big = v.rank && !v.yakuman, line = big ? say('big', w.s) : say(ron ? 'ron' : 'tsumo', w.s), lf = ron ? s.seats[r.from].char : 0;
+  waza(ron ? 'ron' : 'tsumo', w.s, { line, brief: n > 0, at: ron ? (fx.last ? fx.last.slice() : seatXY(r.from)) : [L.tb.x, L.tb.y], tile: w.win, rank: big ? v.rank : '', yaku: v.yakuman ? v.yaku[0][0] : '', yline: WORDS.yakuman[c], loser: ron && !n ? { char: lf, line: say('hit', r.from) } : null, rest: ron ? null : s.seats.map(x => x.char).filter((_, i) => i !== w.s),
+    end: () => { if (screen !== 'game' || !S() || S().result !== r) return; if (n + 1 < r.wins.length) win(r, n + 1); else hanabi(r, 0.05); } });
 }
 // あがった時の花火大会。手が高いほど、長くにぎやかになる（絵と音だけで、進行には関わらない）
 function hanabi(r, wait) {
@@ -97,13 +114,12 @@ function hanabi(r, wait) {
   HANABI.start({ wait, level, fast: P.fast, calm, col: CAST[s.seats[best.s].char].col, cast: s.seats.map((x, i) => ({ char: x.char, win: won.includes(i) })), title: nm + (level ? (v.yakuman ? ' 役満' : ' ' + v.rank) + '大花火！' : ' 花火！'), up: snd.up, bang: snd.boom, end: () => { if (level && screen === 'game') burst(1); } });
 }
 const pick = (l, n) => l[Math.abs(n) % l.length], kyokuName = s => '東南西北'[E.roundWind(s)] + '一二三四'[s.kyoku % 4] + '局';
-function cut(s, text, kind, dur) { fx.cut = { s, text, t0: now(), dur, kind, char: S().seats[s].char }; }
 function bubble(s, text, dur) { fx.bub = fx.bub.filter(b => b.s !== s); fx.bub.push({ s, text, t0: now(), dur }); }
 function stamp(ev) { const s = S(); if (screen !== 'game' || !s) return; const i = s.seats.findIndex(x => x.id === ev[1]); if (i >= 0 && WORDS.stamps[ev[2]]) { bubble(i, WORDS.stamps[ev[2]], 3600); snd.stamp(); } }
 let toastT = 0; function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2600); }
 
 // ---------- 画面の大きさ ----------
-const cv = $('cv'), g = cv.getContext('2d'), fv = $('fx'), f = fv.getContext('2d'); let W = 0, H = 0, D = 1, L = null, PAD = false; const fx = { fly: null, cut: null, shout: null, bub: [], deal: 0, drawn: 0 }; let lastXY = null;
+const cv = $('cv'), g = cv.getContext('2d'), fv = $('fx'), f = fv.getContext('2d'); let W = 0, H = 0, D = 1, L = null, PAD = false; const fx = { fly: null, cut: null, last: null, bub: [], deal: 0, drawn: 0 }; let lastXY = null;
 function size() {
   W = innerWidth; H = innerHeight; PAD = HAI.pad(); D = Math.min(devicePixelRatio || 1, 3); if (W * H * D * D > 4.2e6) D = Math.sqrt(4.2e6 / (W * H)); for (const c of [cv, fv]) { c.width = Math.round(W * D); c.height = Math.round(H * D); }
   const p = getComputedStyle($('safe')), T = parseFloat(p.paddingTop) || 0, Rr = parseFloat(p.paddingRight) || 0, B = parseFloat(p.paddingBottom) || 0, Lf = parseFloat(p.paddingLeft) || 0, tall = H > W * 1.05; let tw;
@@ -142,7 +158,7 @@ function table(t) {
     const r = rel(i); let shift = 0, side = false, row = -1, k = 0; for (let j = 0; j < s.river[i].length; j++) {
       const d = s.river[i][j]; if (d.rc) side = true; if (d.taken) continue; const ro = Math.min(3, Math.floor(k / 6)); if (ro !== row) { row = ro; shift = 0; } const sd = side, ex2 = sd ? w * (R - 1) / 2 : 0; side = false; const [x, y, a] = riverXY(r, k, sd, shift + ex2); shift += ex2 * 2; k++;
       const last = s.last && s.last.s === i && j === s.river[i].length - 1, fl = fx.fly && fx.fly.t === d.t ? clamp((now() - fx.fly.t0) / 240, 0, 1) : 1, rot = a + (sd ? Math.PI / 2 : 0), opt = { rot, dim: d.cut && !last ? 0.13 : 0 };
-      if (last && live) opt.glow = '#ffe27a'; if (fl < 1) { const v = outCubic(fl), from = fx.fly.from ? [fx.fly.from[0] - cx, fx.fly.from[1] - cy, fx.fly.from[2]] : [[0, h, w], [h, 0, w], [0, -h, w], [-h, 0, w]][r].slice(); HAI.draw(g, d.t, mix(from[0], x, v), mix(from[1], y, v), Math.round(mix(from[2], w, v)), { rot: rot * v }); } else HAI.draw(g, d.t, x, y, w, opt);
+      if (last) fx.last = [cx + x, cy + y]; if (last && live) opt.glow = '#ffe27a'; if (fl < 1) { const v = outCubic(fl), from = fx.fly.from ? [fx.fly.from[0] - cx, fx.fly.from[1] - cy, fx.fly.from[2]] : [[0, h, w], [h, 0, w], [0, -h, w], [-h, 0, w]][r].slice(); HAI.draw(g, d.t, mix(from[0], x, v), mix(from[1], y, v), Math.round(mix(from[2], w, v)), { rot: rot * v }); } else HAI.draw(g, d.t, x, y, w, opt);
       if (last && s.phase !== 'end') { g.fillStyle = '#ffe27a'; const b = Math.sin(t * 7) * 1.6 * u; g.beginPath(); g.moveTo(x - 4 * u, y - 21 * u + b); g.lineTo(x + 4 * u, y - 21 * u + b); g.lineTo(x, y - 15 * u + b); g.fill(); }
     }
   }
@@ -153,8 +169,8 @@ function table(t) {
 }
 const CORNER = [[1, 1], [1, -1], [-1, -1], [-1, 1]];  // 席ごとの、角の場所（右下・右上・左上・左下）
 function corner(s, i, t, u, h) {
-  const r = rel(i), [sx, sy] = CORNER[r], x0 = sx > 0 ? 68 * u : -h + 9 * u, y0 = sy > 0 ? 68 * u : -h + 9 * u, p = s.seats[i], m = CAST[p.char], cxx = x0 + 21 * u, cyy = y0 + 23 * u, mv = fx.cut && fx.cut.s === i && now() - fx.cut.t0 < 1400 ? 'cheer' : 'idle';
-  const turn = s.phase === 'act' && s.turn === i; g.save(); g.beginPath(); g.arc(cxx, cyy, 21 * u, 0, TAU); g.fillStyle = turn ? '#5fae35' : 'rgba(9,13,48,.75)'; g.fill(); g.lineWidth = 2 * u; g.strokeStyle = m.col; g.stroke(); g.clip(); HAI.who(g, p.char, cxx, cyy + 47 * u, 0.52 * u, mv, t % 3, calm ? 1 : t + i, s.riichi[i] ? 'star' : p.away ? 'sleep' : 'n'); g.restore();
+  const r = rel(i), [sx, sy] = CORNER[r], x0 = sx > 0 ? 68 * u : -h + 9 * u, y0 = sy > 0 ? 68 * u : -h + 9 * u, p = s.seats[i], m = CAST[p.char], cxx = x0 + 21 * u, cyy = y0 + 23 * u, mv = WAZA.seat === i ? 'cheer' : 'idle';
+  const turn = s.phase === 'act' && s.turn === i; if (s.riichi[i] && s.rdecl !== i) { g.save(); g.translate(cxx, cyy); g.rotate(calm ? 0 : t * 1.4); g.fillStyle = '#ffb52e'; g.beginPath(); for (let k = 0; k < 24; k++) { const a = k / 24 * TAU, z = (k % 2 ? 22 : 27.5 + (calm ? 0 : Math.sin(t * 9 + k * 1.7) * 2.2)) * u; g.lineTo(Math.cos(a) * z, Math.sin(a) * z); } g.fill(); g.restore(); } g.save(); g.beginPath(); g.arc(cxx, cyy, 21 * u, 0, TAU); g.fillStyle = turn ? '#5fae35' : 'rgba(9,13,48,.75)'; g.fill(); g.lineWidth = 2 * u; g.strokeStyle = m.col; g.stroke(); g.clip(); HAI.who(g, p.char, cxx, cyy + 47 * u, 0.52 * u, mv, t % 3, calm ? 1 : t + i, s.riichi[i] ? 'star' : p.away ? 'sleep' : 'n'); g.restore();
   txt(g, label(i), x0 + 46 * u, y0 + 10 * u, 12.5 * u, i === me ? '#ffe27a' : '#fff', 'left', 65 * u); txt(g, s.score[i].toLocaleString('en-US'), x0 + 46 * u, y0 + 26 * u, 15.5 * u, '#fff', 'left'); const tag = p.away ? 'おまかせ中' : s.riichi[i] && s.rdecl !== i ? 'リーチ' : p.cpu ? 'コンピューター' : ''; if (tag) txt(g, tag, x0 + 46 * u, y0 + 40 * u, 9.5 * u, tag === 'リーチ' ? '#ff9db4' : '#b7dfd2', 'left');
   let x = x0, y = y0 + 62 * u; const w = 16.6 * u; s.meld[i].forEach((o, j) => { const wd = o.t.length * w + 5 * u; if (j && x + wd > x0 + 127 * u) { x = x0; y += 26 * u; } o.t.forEach((q, k) => { HAI.draw(g, o.k === 'ankan' && (k === 0 || k === 3) ? -1 : q, x + w / 2, y, w, { glow: q === o.got ? '' : '', dim: q === o.got ? 0.14 : 0 }); x += w; }); x += 5 * u; });
 }
@@ -173,19 +189,12 @@ function hand(t) {
 let actsQ = '', actsV = null; function myActs() { const s = S(), k = s.no + '/' + s.q + '/' + s.phase; if (actsQ !== k) { actsQ = k; actsV = E.acts(s, me); } return actsV; }
 function overlay(t) {
   const s = S(), n = now(); if (!s) return; const { x: cx, y: cy, t: T } = L.tb, u = T / 390;
-  if (fx.shout) { const v = (n - fx.shout.t0) / 850; if (v > 1) fx.shout = null; else { const r = rel(fx.shout.s), [x, y] = [[0, 100], [105, 0], [0, -100], [-105, 0]][r], z = 40 * u * outBack(clamp(v * 4, 0, 1)); f.globalAlpha = v > 0.75 ? (1 - v) * 4 : 1; f.lineWidth = 7 * u; f.strokeStyle = '#2a1f4a'; f.lineJoin = 'round'; f.font = `800 ${z}px ${FONT}`; f.textAlign = 'center'; f.textBaseline = 'middle'; f.strokeText(fx.shout.text, cx + x * u, cy + y * u); f.fillStyle = '#ffe27a'; f.fillText(fx.shout.text, cx + x * u, cy + y * u); f.globalAlpha = 1; } }
   fx.bub = fx.bub.filter(b => n - b.t0 < b.dur); for (const b of fx.bub) {
     const v = clamp((n - b.t0) / 260, 0, 1), r = rel(b.s), [sx, sy] = CORNER[r], z = 13.5 * Math.max(0.92, u); f.font = `800 ${z}px ${FONT}`; const max = 176 * u, wd = Math.min(max, f.measureText(b.text).width), lines = wrap(b.text, max, z), w = Math.max(...lines.map(l => f.measureText(l).width)) + 20, h = lines.length * z * 1.35 + 12, x = sx > 0 ? cx + T / 2 - 6 - w : cx - T / 2 + 6, y0 = cy + (sy > 0 ? 68 : -T / 2 / u + 9) * u, y = sy > 0 ? y0 - h - 5 : y0 + 50 * u; f.save(); f.translate(x + w / 2, y + h / 2); f.scale(outBack(v), outBack(v)); f.fillStyle = '#fffdf5'; f.strokeStyle = CAST[s.seats[b.s].char].col; f.lineWidth = 2.5; rr(f, -w / 2, -h / 2, w, h, 11); f.fill(); f.stroke(); lines.forEach((l, i) => txt(f, l, 0, (i - (lines.length - 1) / 2) * z * 1.35 + 1, z, '#2a1f4a')); f.restore();
   }
   if (fx.cut) {
     const q = fx.cut, v = (n - q.t0) / q.dur; if (v > 1) { fx.cut = null; return; } const inn = outCubic(clamp(v * 5, 0, 1)), al = v > 0.86 ? (1 - v) / 0.14 : 1, y = H * 0.5 * (L.tall ? 0.86 : 1); f.save(); f.globalAlpha = al;
-    if (q.kind === 'name') { const bh = PAD ? 120 : 74; f.fillStyle = 'rgba(8,10,40,.78)'; f.fillRect(0, y - bh / 2 * inn, W, bh * inn); txt(f, q.text, mix(W * 0.7, W / 2, inn), y + 1, PAD ? 64 : 38, '#ffe27a'); }
-    else {
-      const m = CAST[q.char], bh = Math.min(PAD ? 270 : 170, H * 0.42); f.fillStyle = 'rgba(8,10,40,.5)'; f.fillRect(0, 0, W, H); f.save(); f.translate(W / 2, y); f.rotate(-0.045); const gr = f.createLinearGradient(-W / 2, 0, W / 2, 0); gr.addColorStop(0, m.deep || '#24307a'); gr.addColorStop(0.5, q.kind === 'win' ? '#ff4f79' : '#ff9a3d'); gr.addColorStop(1, '#ffe27a'); f.fillStyle = gr; f.fillRect(-W, -bh / 2 * inn, W * 2, bh * inn);
-      f.globalAlpha = al * 0.35; f.strokeStyle = '#fff'; f.lineWidth = 2; if (!calm) for (let i = 0; i < 14; i++) { const lx = ((i * 137 + n * 1.6) % (W * 1.4)) - W * 0.7, ly = ((i * 53) % bh) - bh / 2; f.beginPath(); f.moveTo(lx, ly); f.lineTo(lx + 60, ly); f.stroke(); } f.globalAlpha = al; f.restore();
-      f.save(); f.beginPath(); f.rect(0, 0, W, y + bh * 0.52); f.clip(); const z = bh / 100; HAI.who(f, q.char, mix(-60, W * 0.24, outBack(clamp(v * 4, 0, 1))), y + bh * 0.5, z, q.kind === 'win' ? 'cheer' : 'point', v * 1.5, t, q.kind === 'win' ? 'joy' : 'star', 0.7); f.restore();
-      const fz = Math.min(PAD ? 112 : 66, W * 0.52 / (q.text.length * 0.92)); f.font = `800 ${fz}px ${FONT}`; f.textAlign = 'center'; f.textBaseline = 'middle'; f.lineJoin = 'round'; f.lineWidth = 9; f.strokeStyle = '#2a1f4a'; const tx = mix(W * 1.3, W * 0.67, inn); f.strokeText(q.text, tx, y); f.fillStyle = '#fff'; f.fillText(q.text, tx, y);
-    } f.restore();
+    const bh = PAD ? 120 : 74; f.fillStyle = 'rgba(8,10,40,.78)'; f.fillRect(0, y - bh / 2 * inn, W, bh * inn); txt(f, q.text, mix(W * 0.7, W / 2, inn), y + 1, PAD ? 64 : 38, '#ffe27a'); f.restore();
   }
 }
 function wrap(s, max, z) { if (f.measureText(s).width <= max) return [s]; const a = s.split(' '); if (a.length > 1) return a.flatMap(x => wrap(x, max, z)); let i = s.length; while (i > 1 && f.measureText(s.slice(0, i)).width > max) i--; return [s.slice(0, i), ...wrap(s.slice(i), max, z)]; }
@@ -203,9 +212,12 @@ function park(t) {
   const tall = H > W, r = Math.min(W * (tall ? 0.42 : 0.2), H * 0.36), x = tall ? W / 2 : W * 0.86, y = tall ? H * 0.2 + r * 0.35 : H * 0.42, k = 12; g.globalAlpha = tall || screen !== 'title' ? 0.3 : 0.6; g.strokeStyle = '#6d5fd0'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke(); g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x - r * 0.5, y + r * 1.35); g.moveTo(x, y); g.lineTo(x + r * 0.5, y + r * 1.35); for (let i = 0; i < k; i++) { const a = i / k * TAU + (calm ? 0 : t * 0.07); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.stroke();
   for (let i = 0; i < k; i++) { const a = i / k * TAU + (calm ? 0 : t * 0.07), q = [0, 36, 72, 108, 112, 116, 120, 124, 128, 132, 52, 88][i]; HAI.draw(g, q, x + Math.cos(a) * r, y + Math.sin(a) * r + 8, Math.round(r * 0.19)); } g.globalAlpha = 1;
 }
+// 演出の揺れと寄りを、画面の板ごと動かして見せる
+cv.style.willChange = fv.style.willChange = 'transform';   // 揺れはじめに引っかからないよう、先に板を用意しておく
+let camOn = false; function camera() { const c = WAZA.cam, on = WAZA.on && (Math.abs(c.x) + Math.abs(c.y) > 0.05 || c.z > 1.001); AOBGM.duck(WAZA.big ? 0.35 : 1); if (!on && !camOn) return; camOn = on; for (const e of [cv, fv]) { e.style.transformOrigin = `${c.ox}px ${c.oy}px`; e.style.transform = on ? `translate(${c.x.toFixed(1)}px,${c.y.toFixed(1)}px) scale(${c.z.toFixed(4)})` : ''; } }
 let lt = now(); function frame() {
   requestAnimationFrame(frame); const n = now(), dt = Math.min(0.05, (n - lt) / 1000); if (dt < 0.012) return; lt = n; const t = n / 1000; try { pump(); } catch (e) { if (DEV) throw e; }
-  g.setTransform(D, 0, 0, D, 0, 0); f.setTransform(D, 0, 0, D, 0, 0); f.clearRect(0, 0, W, H); sky(t); if (screen === 'game') { table(t); hand(t); overlay(t); } else park(t); if (HANABI.on && (screen !== 'game' || !S() || S().phase !== 'end')) HANABI.stop(); HANABI.step(dt, f, W, H, t, HAI.who, txt); sparks(dt); for (const a of avs) if (a.cv.isConnected) a.draw(t); else a.dead = true; avs = avs.filter(a => !a.dead);
+  g.setTransform(D, 0, 0, D, 0, 0); f.setTransform(D, 0, 0, D, 0, 0); f.clearRect(0, 0, W, H); sky(t); if (screen === 'game') { table(t); hand(t); overlay(t); } else park(t); if (HANABI.on && (screen !== 'game' || !S() || S().phase !== 'end')) HANABI.stop(); HANABI.step(dt, f, W, H, t, HAI.who, txt); if (WAZA.on && screen !== 'game') WAZA.stop(); WAZA.step(dt, f, W, H, t); camera(); sparks(dt); for (const a of avs) if (a.cv.isConnected) a.draw(t); else a.dead = true; avs = avs.filter(a => !a.dead);
 }
 let avs = []; function avatar(char, w, h, z, mv, eye, talk) { const c = el('canvas'), d = HAI.pad() ? 3 : 2, t0 = now(); c.width = w * d; c.height = h * d; const q = c.getContext('2d'), one = t => { q.setTransform(d, 0, 0, d, 0, 0); q.clearRect(0, 0, w, h); const e = (now() - t0) / 1000; HAI.who(q, char, w / 2, h - 5, z, mv, e, t + char, eye, talk && e < 1.8 ? 0.3 + 0.7 * Math.abs(Math.sin(t * 15)) : 0); }; setTimeout(() => avs.push({ cv: c, draw: one }), 0); one(1); return c; }
 
@@ -219,8 +231,8 @@ function cutTile(z) { lastXY = [z.x, z.y, L.hand.tw]; play(mode === 'riichi' ? '
 function waiting() { const s = S(); if (!s) return []; if (s.phase === 'act') return isAuto(s.turn) ? [] : [s.turn]; if (s.phase === 'claim') return Object.keys(s.pend || {}).map(Number).filter(i => !s.ans[i] && !isAuto(i)); if (s.phase === 'end') return [0, 1, 2, 3].filter(i => !s.ok[i] && !isAuto(i)); return []; }
 const kinds = (ids, w) => { const e = el('span', 'tl'); ids.forEach(q => e.append(HAI.el(q, w))); return e; };
 function sync() {
-  if (screen === 'lobby') { lobby(); return; } const s = S(); if (!s) { if (screen === 'game') go('lobby'); return; } me = mySeat(); const w = waiting(), wk = s.no + '/' + s.q + '/' + w.join(); if (wk !== waitKey) { waitKey = wk; waitAt = now(); } const late = now() - waitAt > 30000, busy = now() < holdUntil;
-  if (s.phase === 'end' && !busy && resShown <= 0 && !fx.cut && !HANABI.on) { resShown = 1; result(0); } if (s.phase === 'end' && s.ok[me] === 0 && resShown > 0 && now() - waitAt > 60000 && sentQ !== s.q) play('n');
+  if (screen === 'lobby') { lobby(); return; } const s = S(); if (!s) { if (screen === 'game') go('lobby'); return; } me = mySeat(); const w = waiting(), wk = s.no + '/' + s.q + '/' + w.join(); if (wk !== waitKey) { waitKey = wk; waitAt = now(); } const late = now() - waitAt > 30000, busy = now() < holdUntil || WAZA.big;
+  if (s.phase === 'end' && !busy && resShown <= 0 && !fx.cut && !WAZA.on && !HANABI.on) { resShown = 1; result(0); } if (s.phase === 'end' && s.ok[me] === 0 && resShown > 0 && now() - waitAt > 60000 && sentQ !== s.q) play('n');
   const k = [s.no, s.q, s.phase, s.turn, sel, mode, tip, sentQ, late, busy && s.phase !== 'act', w.join(), me, me >= 0 && s.seats[me].away, P.hint, Object.keys(s.ans).length, hiddenHint].join('|'); if (k === key) return; key = k;
   const A = $('act'), T = $('stat'); A.replaceChildren(); T.replaceChildren(); const d = $('dora'); d.replaceChildren(el('span', '', 'ドラ')); E.doraInd(s).forEach(q => { const x = J.doraOf(q >> 2); d.append(HAI.el(x * 4 + (x < 27 && x % 9 === 4 ? 1 : 0), PAD ? 32 : 21)); });
   $('back').classList.toggle('on', me >= 0 && s.seats[me].away && s.phase !== 'over'); if (s.phase === 'end') { waitNote(); return; } if (me < 0 || s.phase === 'over') return;
@@ -273,7 +285,7 @@ function result(n) {
 function fin() {
   const s = S(), B = $('finBox'), rk = E.rank(s), top = rk[0], m = CAST[s.seats[top].char]; B.replaceChildren(); burst(6); snd.big(); AOBGM.set('trio'); AOBGM.drums(2); B.append(el('h2', '', '最終結果'));
   rk.forEach((i, n) => { const d = el('div', 'r' + (n ? '' : ' first')); d.append(el('div', 'n', String(n + 1)), avatar(s.seats[i].char, 58, 62, 0.48, n ? (n === 3 ? 'idle' : 'wave') : 'cheer', n ? (n === 3 ? 'worry' : 'n') : 'joy'), el('span', '', label(i)), el('b', '', s.score[i].toLocaleString('en-US'))); B.append(d); });
-  const q = el('p', '', `${m.name}「${WORDS.top[s.seats[top].char]}」`); q.style.cssText = 'text-align:center;margin:8px 0 4px;color:#ffe27a'; const wn = s.log.filter(l => l.wins.length).flatMap(l => l.wins).sort((a, b) => b.pay - a.pay)[0]; B.append(q);
+  const q = el('p', '', `${m.name}「${WORDS.top[s.seats[top].char]}」`); q.style.cssText = 'text-align:center;margin:8px 0 2px;color:#ffe27a'; const q4 = el('p', '', `${CAST[s.seats[rk[3]].char].name}「${WORDS.last[s.seats[rk[3]].char]}」`); q4.style.cssText = 'text-align:center;margin:0 0 6px;color:#b9c4ff'; const wn = s.log.filter(l => l.wins.length).flatMap(l => l.wins).sort((a, b) => b.pay - a.pay)[0]; B.append(q, q4);
   if (wn) { const p = el('p', '', `きょう一番のあがり：${label(wn.s)} ${wn.rank || wn.han + '翻'} ${wn.pay.toLocaleString('en-US')}点（${wn.yaku.map(y => y[0]).slice(0, 4).join('・')}${wn.yaku.length > 4 ? ' など' : ''}）`); p.style.cssText = 'text-align:center;margin-bottom:12px'; B.append(p); }
   const r = el('div', 'row'); r.append(btn('sub', 'おわる', () => leave()), btn('main', 'もう一回', () => { if (link.local) { $('fin').classList.remove('on'); solo(); } else act(['N', room.game], false); })); B.append(r); $('fin').classList.add('on');
   if (link.local) store('aojan_solo', null);
@@ -350,5 +362,5 @@ function help(tab = 0) {
 size(); go('title'); requestAnimationFrame(frame);
 const redraw = () => { HAI.clear(); key = ''; lobbyKey = ''; }; if (document.fonts && document.fonts.load) document.fonts.load('800 20px "Kaisei Decol"', '一二三四五六七八九萬東南西北白發中').then(redraw).catch(() => {});
 { const m = location.hash.match(/[#&]r=(\d{4})/); if (m) { history.replaceState(null, '', location.pathname + location.search); if (P.name && API) enter($('jGo'), m[1]); else { $('msg').textContent = `なまえとキャラを決めて「部屋にはいる」を押してください（番号 ${m[1]}）`; const j = $('bJoin'); j.addEventListener('click', () => { if (P.name) { $('code').value = m[1]; } }); } } }
-if (DEV) window.__game = { P, link, fx, E, hanabi, snd, get S() { return S(); }, get me() { return me; }, get room() { return room; }, get screen() { return screen; }, get L() { return L; }, get zones() { return zones; }, get pred() { return pred; }, get pos() { return pos; }, get sentQ() { return sentQ; }, get holdUntil() { return holdUntil; }, play, act, waiting, solo, leave, enter, pump, result, fin, isAuto };
+if (DEV) window.__game = { P, link, fx, E, hanabi, snd, win, waza, say, callXY, get S() { return S(); }, get me() { return me; }, get room() { return room; }, get screen() { return screen; }, get L() { return L; }, get zones() { return zones; }, get pred() { return pred; }, get pos() { return pos; }, get sentQ() { return sentQ; }, get holdUntil() { return holdUntil; }, play, act, waiting, solo, leave, enter, pump, result, fin, isAuto };
 })();

@@ -38,7 +38,7 @@ function part(b, s, i, t, drums) {
   if (drums > 0) { if (k % 2) brush(b, t, 0.03, 0.022, 7000); if (k === 0) kick(b, t); }
   if (drums > 1) { if (k === 4 || k === 5) kick(b, t); if (k === 2 || k === 6) brush(b, t, 0.09, 0.05, 1600); }
 }
-let ac = null, b = null, cur = 'lantern', step = 0, next = 0, timer = null, on = true, drums = 0, vol = 0.8;
+let ac = null, b = null, cur = 'lantern', step = 0, next = 0, timer = null, on = true, drums = 0, vol = 0.8, low = 1;
 function tick() {
   if (!ac || !b) return;
   try {
@@ -46,13 +46,13 @@ function tick() {
     if (ac.state !== 'running') return;
     const now = ac.currentTime, s = SONGS[cur]; if (next < now) next = now + 0.06;
     while (next < now + 0.3) { part(b, s, step, next, Math.max(drums, s.drum || 0)); step = (step + 1) % s.len; next += s.e8; }
-    b.main.gain.setTargetAtTime(vol, now, 0.2);
+    b.main.gain.setTargetAtTime(vol * low, now, low < 1 ? 0.05 : 0.25);
   } catch (e) { /* 曲が鳴らせなくても遊べる */ }
 }
 return {
   SONGS, start(ctx) { if (!ctx || timer) return; try { ac = ctx; b = band(ctx); b.main.gain.value = 0; timer = setInterval(tick, 60); } catch (e) { b = null; } },
   set(k) { if (k !== cur) { cur = k; step = 0; if (ac) next = Math.max(next, ac.currentTime + 0.12); } },
-  on(v) { on = !!v; tick(); }, drums(n) { drums = n; }, get state() { return { on, song: cur, step, running: !!timer, ctx: ac && ac.state, gain: b && b.main.gain.value }; },
+  on(v) { on = !!v; tick(); }, drums(n) { drums = n; }, duck(v) { low = v; }, get state() { return { on, song: cur, step, running: !!timer, ctx: ac && ac.state, gain: b && b.main.gain.value }; },
   async render(k, dr = 2) { const s = SONGS[k], sr = 44100, oc = new OfflineAudioContext(1, Math.ceil(sr * (s.len * s.e8 + 0.6)), sr), q = band(oc); q.main.gain.value = vol; for (let i = 0; i < s.len; i++) part(q, s, i, 0.05 + i * s.e8, dr); const d = (await oc.startRendering()).getChannelData(0); let p = 0, e = 0; for (const v of d) { p = Math.max(p, Math.abs(v)); e += v * v; } return { song: k, sec: +(d.length / sr).toFixed(1), peak: +p.toFixed(3), rms: +Math.sqrt(e / d.length).toFixed(3) }; },
 };
 })();

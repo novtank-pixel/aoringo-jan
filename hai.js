@@ -59,7 +59,8 @@ function draw(g, t, x, y, w, o = {}) {
   if (o.dim) { const k = c; c = g; g.fillStyle = `rgba(10,12,44,${o.dim})`; rr(-w / 2, -w * R / 2, w, w * R, w * 0.13); g.fill(); c = k; } g.restore();
 }
 // 画面の部品として置く1枚
-function el(t, w) { const e = document.createElement('canvas'), d = Math.min(window.devicePixelRatio || 1, 3), H = w * R; e.width = Math.ceil(w * 1.12 * d); e.height = Math.ceil((H + w * 0.12) * d); e.style.width = w * 1.12 + 'px'; e.style.height = H + w * 0.12 + 'px'; e.getContext('2d').drawImage(sprite(t, w, d), 0, 0, e.width, e.height); return e; }
+const big = window.matchMedia ? matchMedia('(min-width:700px) and (min-height:600px) and (any-pointer:coarse)') : null, pad = () => !!(big && big.matches);   // iPadなど大きい画面か（index.html の同じ条件とそろえる）
+function el(t, w) { const e = document.createElement('canvas'), d = pad() ? 3 : Math.min(window.devicePixelRatio || 1, 3), H = w * R; e.width = Math.ceil(w * 1.12 * d); e.height = Math.ceil((H + w * 0.12) * d); e.style.width = w * 1.12 + 'px'; e.style.height = H + w * 0.12 + 'px'; e.getContext('2d').drawImage(sprite(t, w, d), 0, 0, e.width, e.height); return e; }
 
 // ---------- 7人のキャラ（3人は talk.js、4人はここ。どれも自前のりんごの絵） ----------
 const oval = (g, x, y, a, b, r = 0) => { g.beginPath(); g.ellipse(x, y, a, b, r, 0, TAU); g.fill(); };
@@ -79,5 +80,5 @@ function who(g, i, x, y, z, mv, u, t, eye, open = 0) {
   const m = CAST[i], q = AOTALK.pose(mv || 'idle', u, t, i); if (q.prop === 'keys' || q.prop === 'mic') q.prop = null; g.save(); g.translate(x + q.x * z, y + q.y * z); g.rotate(q.rot); g.scale(z * q.sx * (m.wide || 1), z * q.sy);
   AOTALK.draw(g, m.look != null ? m.look : m, { t, open, eye: eye || 'n', look: 0, L: q.L, R: q.R, leg: q.leg, tilt: q.tilt, leaf: q.leaf, prop: q.prop }); g.restore();
 }
-return { R, draw, el, who, CAST, FONT, clear() { cache.clear(); }, set digits(v) { digits = !!v; cache.clear(); }, get digits() { return digits; } };
+return { R, draw, el, pad, who, CAST, FONT, clear() { cache.clear(); }, set digits(v) { digits = !!v; cache.clear(); }, get digits() { return digits; } };
 })();

@@ -2,7 +2,7 @@
 // 役と点＝yaku.js、対局の進行＝engine.js、部屋と通信＝room.js、牌と人の絵＝hai.js、文＝words.js
 (() => {
 'use strict';
-const VER = 2, API_WEB = 'https://script.google.com/macros/s/AKfycbweqHcJ1h8VWSUajkLBRH2KvP8agJP1dnTV05ad05KDpI6vwYaKNQoa1eOixhgdYApe5A/exec';                         // API_WEB＝公開した時の中継係の宛先（空の間は、公開ページでは練習だけ）
+const VER = 3, API_WEB = 'https://script.google.com/macros/s/AKfycbweqHcJ1h8VWSUajkLBRH2KvP8agJP1dnTV05ad05KDpI6vwYaKNQoa1eOixhgdYApe5A/exec';                         // API_WEB＝公開した時の中継係の宛先（空の間は、公開ページでは練習だけ）
 const DEV = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), API = DEV ? '/api' : API_WEB;
 const E = JAN, J = JYAKU, CAST = HAI.CAST, TAU = Math.PI * 2, R = HAI.R, $ = id => document.getElementById(id);
 const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
@@ -103,16 +103,16 @@ function stamp(ev) { const s = S(); if (screen !== 'game' || !s) return; const i
 let toastT = 0; function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2600); }
 
 // ---------- 画面の大きさ ----------
-const cv = $('cv'), g = cv.getContext('2d'), fv = $('fx'), f = fv.getContext('2d'); let W = 0, H = 0, D = 1, L = null; const fx = { fly: null, cut: null, shout: null, bub: [], deal: 0, drawn: 0 }; let lastXY = null;
+const cv = $('cv'), g = cv.getContext('2d'), fv = $('fx'), f = fv.getContext('2d'); let W = 0, H = 0, D = 1, L = null, PAD = false; const fx = { fly: null, cut: null, shout: null, bub: [], deal: 0, drawn: 0 }; let lastXY = null;
 function size() {
-  W = innerWidth; H = innerHeight; D = Math.min(devicePixelRatio || 1, 3); if (W * H * D * D > 4.2e6) D = Math.sqrt(4.2e6 / (W * H)); for (const c of [cv, fv]) { c.width = Math.round(W * D); c.height = Math.round(H * D); }
+  W = innerWidth; H = innerHeight; PAD = HAI.pad(); D = Math.min(devicePixelRatio || 1, 3); if (W * H * D * D > 4.2e6) D = Math.sqrt(4.2e6 / (W * H)); for (const c of [cv, fv]) { c.width = Math.round(W * D); c.height = Math.round(H * D); }
   const p = getComputedStyle($('safe')), T = parseFloat(p.paddingTop) || 0, Rr = parseFloat(p.paddingRight) || 0, B = parseFloat(p.paddingBottom) || 0, Lf = parseFloat(p.paddingLeft) || 0, tall = H > W * 1.05; let tw;
   if (tall) {
-    const w = Math.min(W, 620), x = (W - w) / 2, bar = 42, stat = 24, ac2 = 52, room2 = H - T - B - bar - stat - ac2 - 10; tw = Math.min((w - 18) / 7.5, 60); let tb = room2 - 2 * (tw * R + 5);
-    while (tb < Math.min(w, 560) && tw > 38) { tw -= 0.5; tb = room2 - 2 * (tw * R + 5); } const t = Math.min(w, tb); const gap = Math.max(0, (room2 - t - 2 * (tw * R + 5)) / 2);
+    const w = Math.min(W, PAD ? 900 : 620), x = (W - w) / 2, bar = PAD ? 62 : 42, stat = PAD ? 38 : 24, ac2 = PAD ? 78 : 52, room2 = H - T - B - bar - stat - ac2 - 10; tw = Math.min((w - 18) / 7.5, PAD ? 96 : 60); let tb = room2 - 2 * (tw * R + 5);
+    while (tb < Math.min(w, PAD ? 640 : 560) && tw > 38) { tw -= 0.5; tb = room2 - 2 * (tw * R + 5); } const t = Math.min(w, tb); const gap = Math.max(0, (room2 - t - 2 * (tw * R + 5)) / 2);
     L = { tall, tb: { x: W / 2, y: T + bar + gap + t / 2, t }, bar: [x, T, w, bar], stat: [x, T + bar + gap * 1.4 + t + 1, w, stat], act: [x, T + bar + gap * 1.4 + t + stat, w, ac2], hand: { x: W / 2, y: H - B - 8 - 2 * (tw * R + 5), w, tw } };
   } else {
-    const t = Math.min(H - T - B - 4, (W - Lf - Rr) * 0.56), x0 = Lf + t + 8, w = W - Rr - x0 - 6, bar = 42, stat = 24, ac2 = 52; tw = Math.min((w - 10) / 7.5, (H - T - B - bar - stat - ac2 - 14) / 2 / R - 5, 66);
+    const t = Math.min(H - T - B - 4, (W - Lf - Rr) * 0.56), x0 = Lf + t + 8, w = W - Rr - x0 - 6, bar = PAD ? 62 : 42, stat = PAD ? 38 : 24, ac2 = PAD ? 78 : 52; tw = Math.min((w - 10) / 7.5, (H - T - B - bar - stat - ac2 - 14) / 2 / R - 5, PAD ? 96 : 66);
     const hy = H - B - 8 - 2 * (tw * R + 5); L = { tall, tb: { x: Lf + t / 2 + 2, y: T + (H - T - B) / 2, t }, bar: [x0, T + 2, w, bar], stat: [x0, hy - ac2 - stat - 2, w, stat], act: [x0, hy - ac2 - 2, w, ac2], hand: { x: x0 + w / 2, y: hy, w, tw } };
   }
   for (const [id, r] of [['bar', L.bar], ['stat', L.stat], ['act', L.act]]) { const e = $(id).style; e.left = r[0] + 'px'; e.top = r[1] + 'px'; e.width = r[2] + 'px'; e.height = r[3] + 'px'; } key = '';
@@ -167,7 +167,7 @@ function hand(t) {
     const row = i < top ? 0 : 1, col = row ? i - top : i, cnt = row ? n - top : top, last = q === dr, x = cx - (cnt * (tw + 1)) / 2 + (col + 0.5) * (tw + 1) + (last && n > 1 ? 5 : dr != null && row === (n > 7 ? 1 : 0) ? -4 : 0), lift = sel === q ? tw * 0.24 : 0; let yy = y + row * (tw * R + 5) + tw * R / 2 - lift;
     if (deal < 1) { const v = clamp(deal * 2.2 - i * 0.08, 0, 1); if (v <= 0) return; yy += (1 - outCubic(v)) * 60; } if (last) { const v = clamp((now() - fx.drawn) / 200, 0, 1); yy -= (1 - outCubic(v)) * 34; }
     const ok = !o || (mode === 'riichi' ? o.riichi.includes(q) : o.discard.includes(q)); HAI.draw(g, q, x, yy, tw, { dim: ok ? 0 : 0.5, glow: sel === q ? '#ffe27a' : tip === q ? '#7dff9a' : mode === 'riichi' && ok ? '#ff9a3d' : '' });
-    if (tip === q) txt(g, 'おすすめ', x, yy - tw * R / 2 - 5, 11.5, '#b8f27a'); if (o && ok) zones.push({ q, x, y: yy, w: tw + 2, h: tw * R + 6 });
+    if (tip === q && PAD) { g.fillStyle = 'rgba(8,10,40,.88)'; rr(g, x - 48, yy - tw * R / 2 - 27, 96, 30, 15); g.fill(); txt(g, 'おすすめ', x, yy - tw * R / 2 - 11, 20, '#b8f27a'); } else if (tip === q) txt(g, 'おすすめ', x, yy - tw * R / 2 - 5, 11.5, '#b8f27a'); if (o && ok) zones.push({ q, x, y: yy, w: tw + 2, h: tw * R + 6 });
   });
 }
 let actsQ = '', actsV = null; function myActs() { const s = S(), k = s.no + '/' + s.q + '/' + s.phase; if (actsQ !== k) { actsQ = k; actsV = E.acts(s, me); } return actsV; }
@@ -179,12 +179,12 @@ function overlay(t) {
   }
   if (fx.cut) {
     const q = fx.cut, v = (n - q.t0) / q.dur; if (v > 1) { fx.cut = null; return; } const inn = outCubic(clamp(v * 5, 0, 1)), al = v > 0.86 ? (1 - v) / 0.14 : 1, y = H * 0.5 * (L.tall ? 0.86 : 1); f.save(); f.globalAlpha = al;
-    if (q.kind === 'name') { const bh = 74; f.fillStyle = 'rgba(8,10,40,.78)'; f.fillRect(0, y - bh / 2 * inn, W, bh * inn); txt(f, q.text, mix(W * 0.7, W / 2, inn), y + 1, 38, '#ffe27a'); }
+    if (q.kind === 'name') { const bh = PAD ? 120 : 74; f.fillStyle = 'rgba(8,10,40,.78)'; f.fillRect(0, y - bh / 2 * inn, W, bh * inn); txt(f, q.text, mix(W * 0.7, W / 2, inn), y + 1, PAD ? 64 : 38, '#ffe27a'); }
     else {
-      const m = CAST[q.char], bh = Math.min(170, H * 0.42); f.fillStyle = 'rgba(8,10,40,.5)'; f.fillRect(0, 0, W, H); f.save(); f.translate(W / 2, y); f.rotate(-0.045); const gr = f.createLinearGradient(-W / 2, 0, W / 2, 0); gr.addColorStop(0, m.deep || '#24307a'); gr.addColorStop(0.5, q.kind === 'win' ? '#ff4f79' : '#ff9a3d'); gr.addColorStop(1, '#ffe27a'); f.fillStyle = gr; f.fillRect(-W, -bh / 2 * inn, W * 2, bh * inn);
+      const m = CAST[q.char], bh = Math.min(PAD ? 270 : 170, H * 0.42); f.fillStyle = 'rgba(8,10,40,.5)'; f.fillRect(0, 0, W, H); f.save(); f.translate(W / 2, y); f.rotate(-0.045); const gr = f.createLinearGradient(-W / 2, 0, W / 2, 0); gr.addColorStop(0, m.deep || '#24307a'); gr.addColorStop(0.5, q.kind === 'win' ? '#ff4f79' : '#ff9a3d'); gr.addColorStop(1, '#ffe27a'); f.fillStyle = gr; f.fillRect(-W, -bh / 2 * inn, W * 2, bh * inn);
       f.globalAlpha = al * 0.35; f.strokeStyle = '#fff'; f.lineWidth = 2; if (!calm) for (let i = 0; i < 14; i++) { const lx = ((i * 137 + n * 1.6) % (W * 1.4)) - W * 0.7, ly = ((i * 53) % bh) - bh / 2; f.beginPath(); f.moveTo(lx, ly); f.lineTo(lx + 60, ly); f.stroke(); } f.globalAlpha = al; f.restore();
       f.save(); f.beginPath(); f.rect(0, 0, W, y + bh * 0.52); f.clip(); const z = bh / 100; HAI.who(f, q.char, mix(-60, W * 0.24, outBack(clamp(v * 4, 0, 1))), y + bh * 0.5, z, q.kind === 'win' ? 'cheer' : 'point', v * 1.5, t, q.kind === 'win' ? 'joy' : 'star', 0.7); f.restore();
-      const fz = Math.min(66, W * 0.52 / (q.text.length * 0.92)); f.font = `800 ${fz}px ${FONT}`; f.textAlign = 'center'; f.textBaseline = 'middle'; f.lineJoin = 'round'; f.lineWidth = 9; f.strokeStyle = '#2a1f4a'; const tx = mix(W * 1.3, W * 0.67, inn); f.strokeText(q.text, tx, y); f.fillStyle = '#fff'; f.fillText(q.text, tx, y);
+      const fz = Math.min(PAD ? 112 : 66, W * 0.52 / (q.text.length * 0.92)); f.font = `800 ${fz}px ${FONT}`; f.textAlign = 'center'; f.textBaseline = 'middle'; f.lineJoin = 'round'; f.lineWidth = 9; f.strokeStyle = '#2a1f4a'; const tx = mix(W * 1.3, W * 0.67, inn); f.strokeText(q.text, tx, y); f.fillStyle = '#fff'; f.fillText(q.text, tx, y);
     } f.restore();
   }
 }
@@ -207,7 +207,7 @@ let lt = now(); function frame() {
   requestAnimationFrame(frame); const n = now(), dt = Math.min(0.05, (n - lt) / 1000); if (dt < 0.012) return; lt = n; const t = n / 1000; try { pump(); } catch (e) { if (DEV) throw e; }
   g.setTransform(D, 0, 0, D, 0, 0); f.setTransform(D, 0, 0, D, 0, 0); f.clearRect(0, 0, W, H); sky(t); if (screen === 'game') { table(t); hand(t); overlay(t); } else park(t); if (HANABI.on && (screen !== 'game' || !S() || S().phase !== 'end')) HANABI.stop(); HANABI.step(dt, f, W, H, t, HAI.who, txt); sparks(dt); for (const a of avs) if (a.cv.isConnected) a.draw(t); else a.dead = true; avs = avs.filter(a => !a.dead);
 }
-let avs = []; function avatar(char, w, h, z, mv, eye, talk) { const c = el('canvas'), d = 2, t0 = now(); c.width = w * d; c.height = h * d; const q = c.getContext('2d'), one = t => { q.setTransform(d, 0, 0, d, 0, 0); q.clearRect(0, 0, w, h); const e = (now() - t0) / 1000; HAI.who(q, char, w / 2, h - 5, z, mv, e, t + char, eye, talk && e < 1.8 ? 0.3 + 0.7 * Math.abs(Math.sin(t * 15)) : 0); }; setTimeout(() => avs.push({ cv: c, draw: one }), 0); one(1); return c; }
+let avs = []; function avatar(char, w, h, z, mv, eye, talk) { const c = el('canvas'), d = HAI.pad() ? 3 : 2, t0 = now(); c.width = w * d; c.height = h * d; const q = c.getContext('2d'), one = t => { q.setTransform(d, 0, 0, d, 0, 0); q.clearRect(0, 0, w, h); const e = (now() - t0) / 1000; HAI.who(q, char, w / 2, h - 5, z, mv, e, t + char, eye, talk && e < 1.8 ? 0.3 + 0.7 * Math.abs(Math.sin(t * 15)) : 0); }; setTimeout(() => avs.push({ cv: c, draw: one }), 0); one(1); return c; }
 
 // ---------- さわる ----------
 let down = null;
@@ -222,11 +222,11 @@ function sync() {
   if (screen === 'lobby') { lobby(); return; } const s = S(); if (!s) { if (screen === 'game') go('lobby'); return; } me = mySeat(); const w = waiting(), wk = s.no + '/' + s.q + '/' + w.join(); if (wk !== waitKey) { waitKey = wk; waitAt = now(); } const late = now() - waitAt > 30000, busy = now() < holdUntil;
   if (s.phase === 'end' && !busy && resShown <= 0 && !fx.cut && !HANABI.on) { resShown = 1; result(0); } if (s.phase === 'end' && s.ok[me] === 0 && resShown > 0 && now() - waitAt > 60000 && sentQ !== s.q) play('n');
   const k = [s.no, s.q, s.phase, s.turn, sel, mode, tip, sentQ, late, busy && s.phase !== 'act', w.join(), me, me >= 0 && s.seats[me].away, P.hint, Object.keys(s.ans).length, hiddenHint].join('|'); if (k === key) return; key = k;
-  const A = $('act'), T = $('stat'); A.replaceChildren(); T.replaceChildren(); const d = $('dora'); d.replaceChildren(el('span', '', 'ドラ')); E.doraInd(s).forEach(q => { const x = J.doraOf(q >> 2); d.append(HAI.el(x * 4 + (x < 27 && x % 9 === 4 ? 1 : 0), 21)); });
+  const A = $('act'), T = $('stat'); A.replaceChildren(); T.replaceChildren(); const d = $('dora'); d.replaceChildren(el('span', '', 'ドラ')); E.doraInd(s).forEach(q => { const x = J.doraOf(q >> 2); d.append(HAI.el(x * 4 + (x < 27 && x % 9 === 4 ? 1 : 0), PAD ? 32 : 21)); });
   $('back').classList.toggle('on', me >= 0 && s.seats[me].away && s.phase !== 'over'); if (s.phase === 'end') { waitNote(); return; } if (me < 0 || s.phase === 'over') return;
   const add = (cls, text, fn) => { const b = btn(cls, text, fn); A.append(b); return b; }, away = s.seats[me].away;
   if (s.phase === 'act' && s.turn === me && !away && sentQ !== s.q) {
-    const o = myActs(); if (mode === 'kan') { o.kan.forEach(q => { const b = add('tiles', '', () => play('k', q)); b.append(kinds([q * 4 + (q < 27 && q % 9 === 4 ? 1 : 0)], 27)); }); add('no', 'やめる', () => { mode = ''; }); }
+    const o = myActs(); if (mode === 'kan') { o.kan.forEach(q => { const b = add('tiles', '', () => play('k', q)); b.append(kinds([q * 4 + (q < 27 && q % 9 === 4 ? 1 : 0)], PAD ? 38 : 27)); }); add('no', 'やめる', () => { mode = ''; }); }
     else {
       if (o.tsumo) add('win', 'ツモ', () => play('t')); if (o.riichi.length) { const b = add('rc', mode === 'riichi' ? 'やめる' : 'リーチ', () => { mode = mode === 'riichi' ? '' : 'riichi'; sel = null; tip = null; }); if (mode === 'riichi') b.classList.add('on'); }
       if (o.kan.length && mode !== 'riichi') add('', 'カン', () => { if (o.kan.length === 1) play('k', o.kan[0]); else mode = 'kan'; }); if (o.kyushu) add('', '九種九牌', () => play('x')); if (s.riichi[me]) add('no', 'そのまま切る', () => play('d', s.drawn));
@@ -235,10 +235,10 @@ function sync() {
     if (mode === 'riichi') T.append('光っている牌から、切る牌をえらぶ'); else info(T, s);
   } else if (s.phase === 'claim' && s.pend[me] && !s.ans[me] && !away && sentQ !== s.q) {
     if (busy) return; const o = s.pend[me]; if (hiddenHint !== s.q) { hiddenHint = s.q; snd.ask(); key = ''; }
-    const from = label(s.last.s); if (mode === 'chi') { o.chi.forEach(p => { const b = add('tiles', '', () => play('C', p[0], p[1])); b.append(kinds(p.concat(s.last.t).sort((a, b2) => a - b2), 24)); }); add('no', 'もどる', () => { mode = ''; }); T.append('どの組で チー しますか？'); return; }
-    if (mode === 'pon') { o.pon.forEach(p => { const b = add('tiles', '', () => play('P', p[0], p[1])); b.append(kinds(p, 27)); }); add('no', 'もどる', () => { mode = ''; }); T.append('どの牌で ポン しますか？'); return; }
+    const from = label(s.last.s); if (mode === 'chi') { o.chi.forEach(p => { const b = add('tiles', '', () => play('C', p[0], p[1])); b.append(kinds(p.concat(s.last.t).sort((a, b2) => a - b2), PAD ? 36 : 24)); }); add('no', 'もどる', () => { mode = ''; }); T.append('どの組で チー しますか？'); return; }
+    if (mode === 'pon') { o.pon.forEach(p => { const b = add('tiles', '', () => play('P', p[0], p[1])); b.append(kinds(p, PAD ? 38 : 27)); }); add('no', 'もどる', () => { mode = ''; }); T.append('どの牌で ポン しますか？'); return; }
     if (o.ron) add('win', 'ロン', () => play('R')); if (o.pon.length) add('', 'ポン', () => { if (o.pon.length === 1) play('P', ...o.pon[0]); else mode = 'pon'; }); if (o.chi.length) add('', 'チー', () => { if (o.chi.length === 1) play('C', ...o.chi[0]); else mode = 'chi'; }); if (o.kan) add('', 'カン', () => play('K')); add('no', 'パス', () => play('p'));
-    T.append(from + 'さんの'); T.append(kinds([s.last.t], 15)); T.append(o.ron ? 'で あがれます！' : 'を もらえます');
+    T.append(from + 'さんの'); T.append(kinds([s.last.t], PAD ? 24 : 15)); T.append(o.ron ? 'で あがれます！' : 'を もらえます');
   } else {
     info(T, s); const o = w.filter(i => i !== me); if (away) { /* もどるボタンだけ */ } else if (o.length && !busy) {
       if (late) o.slice(0, 2).forEach(i => add('hint', label(i) + 'さんを おまかせに', () => act([0, i, 'a'], false))); else A.append(el('span', 'wait', (s.phase === 'act' ? label(o[0]) + 'さんの番です' : 'みんなの返事を待っています') + '…')); }
@@ -247,7 +247,7 @@ function sync() {
 function info(T, s) {                                // 手の進み具合・待ち
   if (!P.hint) return; const h = E.full(s, me), M = s.meld[me].length, c = J.count(h); if (h.length % 3 === 2 && sel != null) c[sel >> 2]--; else if (h.length % 3 === 2) { const sh = J.shanten(c, M); if (sh === -1) { const v = myActs() && actsV.tsumo; T.append(v ? 'そろいました！「ツモ」であがり' : '形はそろったけれど、役がありません'); return; } T.append(...prog(sh)); return; }
   const sh = J.shanten(c, M); if (sh > 0) { T.append(...prog(sh)); return; } const w = J.waits(c, M), vis = E.seen(s, me); if (!w.length) { T.append(...prog(1)); return; }
-  T.append('待ち'); w.slice(0, 9).forEach(q => { T.append(HAI.el(q * 4 + (q < 27 && q % 9 === 4 ? 1 : 0), 15)); }); const n = w.reduce((a, q) => a + Math.max(0, 4 - vis[q]), 0); T.append(` のこり${n}枚`);
+  T.append('待ち'); w.slice(0, 9).forEach(q => { T.append(HAI.el(q * 4 + (q < 27 && q % 9 === 4 ? 1 : 0), PAD ? 24 : 15)); }); const n = w.reduce((a, q) => a + Math.max(0, 4 - vis[q]), 0); T.append(` のこり${n}枚`);
   const riv = s.river[me].map(r => r.t >> 2).concat(sel != null && h.length % 3 === 2 ? [sel >> 2] : []); if (s.furi[me] || w.some(q => riv.includes(q))) T.append(el('span', 'warn', 'フリテン（ロンできない）'));
 }
 const prog = sh => sh <= 0 ? ['あと1枚の形（聴牌）！ 切る牌をえらぼう'] : ['聴牌まで あと', el('b', '', String(sh)), '枚'];
@@ -255,7 +255,7 @@ const prog = sh => sh <= 0 ? ['あと1枚の形（聴牌）！ 切る牌をえ�
 // ---------- 1局の結果 ----------
 function waitNote() { const b = $('resNote'); if (!b) return; const s = S(), w = waiting(); b.textContent = me >= 0 && s.ok[me] === 0 && sentQ !== s.q ? '' : w.length ? w.map(label).join('さん・') + 'さんを待っています…' : ''; const n = $('resNext'); if (n && (sentQ === s.q || (me >= 0 && s.ok[me]))) n.style.display = 'none'; const l = $('resLate'); if (l) { l.replaceChildren(); if (now() - waitAt > 30000) w.filter(i => i !== me).slice(0, 2).forEach(i => l.append(btn('sub', label(i) + 'さんを おまかせに', () => act([0, i, 'a'], false)))); } }
 function result(n) {
-  const s = S(), r = s.result, B = $('resBox'); B.replaceChildren(); const sw = Math.min(W - 60, L.tall ? 480 : 620);
+  const s = S(), r = s.result, B = $('resBox'); B.replaceChildren(); const sw = Math.min(W - 60, L.tall || PAD ? 480 : 620);
   if (r.wins && n < r.wins.length) {
     const w = r.wins[n], v = w.v, m = CAST[s.seats[w.s].char], who = el('div', 'who'), say = el('div', 'say'); who.style.setProperty('--col', m.col); who.style.setProperty('--deep', m.deep || '#3d2f6b'); say.append(el('b', '', label(w.s) + (r.from < 0 ? 'の ツモあがり' : `の ロン ← ${label(r.from)}`)), pick(WORDS.win[s.seats[w.s].char], s.no + n)); who.append(avatar(s.seats[w.s].char, 92, 100, 0.78, ['cheer', 'jump', 'dance', 'spin'][s.no % 4], 'joy', true), say); B.append(who);
     const cnt = w.hand.length + 1 + w.meld.reduce((a, x) => a + x.t.length, 0), tw = Math.min(34, (sw - 26) / (cnt * 1.12 + 0.6)), row = el('div', 'tl'); w.hand.forEach(q => row.append(HAI.el(q, tw))); row.append(el('div', 'gap')); const win = HAI.el(w.win, tw); win.style.filter = 'drop-shadow(0 0 5px #ffe27a)'; row.append(win); w.meld.forEach(x => { row.append(el('div', 'gap')); x.t.forEach((q, i) => row.append(HAI.el(x.k === 'ankan' && (i === 0 || i === 3) ? -1 : q, tw))); }); B.append(row);
@@ -265,7 +265,7 @@ function result(n) {
     if (n + 1 < r.wins.length) { B.append(btn('main', 'つぎのロンを見る', () => result(n + 1))); $('res').classList.add('on'); return; }
   } else {
     B.append(el('h2', '', r.name)); const why = { 九種九牌: `${r.by != null ? label(r.by) : ''}さんの配られた牌に、1・9・字の牌が9種類以上ありました。`, 四家立直: '4人ともリーチしました。', 四開槓: 'カンが4回出ました。', 流し満貫: '捨てた牌が、ぜんぶ1・9・字の牌でした！' }[r.name] || ''; if (why) { const p = el('p', '', why); p.style.textAlign = 'center'; B.append(p); }
-    if (r.ten) for (let i = 0; i < 4; i++) { const p = el('div', 'seat'); p.append(avatar(s.seats[i].char, 50, 54, 0.37, r.ten[i] ? 'cheer' : 'idle', r.ten[i] ? 'joy' : 'worry')); const q = el('span', '', label(i)); if (r.ten[i]) { const tw = Math.min(21, ((L.tall ? sw : sw / 2 + 14) - 80) / (s.hand[i].length * 1.12)); q.append(kinds(s.hand[i], tw)); q.lastChild.style.justifyContent = 'flex-start'; } else q.append(el('i', '', 'ノーテン（あと1枚の形ではない）')); p.append(q); B.append(p); }
+    if (r.ten) for (let i = 0; i < 4; i++) { const p = el('div', 'seat'); p.append(avatar(s.seats[i].char, 50, 54, 0.37, r.ten[i] ? 'cheer' : 'idle', r.ten[i] ? 'joy' : 'worry')); const q = el('span', '', label(i)); if (r.ten[i]) { const tw = Math.min(21, ((L.tall || PAD ? sw : sw / 2 + 14) - 80) / (s.hand[i].length * 1.12)); q.append(kinds(s.hand[i], tw)); q.lastChild.style.justifyContent = 'flex-start'; } else q.append(el('i', '', 'ノーテン（あと1枚の形ではない）')); p.append(q); B.append(p); }
   }
   const tb = el('table'); E.rank(s).forEach(i => { const tr = el('tr', i === me ? 'me' : ''), dl = r.delta[i]; tr.append(el('td', '', label(i)), el('td', '', r.before[i].toLocaleString('en-US')), el('td', dl > 0 ? 'g' : dl < 0 ? 'p' : '', dl ? (dl > 0 ? '+' : '−') + Math.abs(dl).toLocaleString('en-US') : '±0'), el('td', '', r.after[i].toLocaleString('en-US'))); tb.append(tr); }); B.append(tb);
   const nx = btn('main', r.over ? '最終結果へ' : 'つぎの局へ', () => { play('n'); waitNote(); }); nx.id = 'resNext'; const note = el('p', '', ''); note.id = 'resNote'; note.style.textAlign = 'center'; const lt2 = el('div', 'row'); lt2.id = 'resLate'; if (me >= 0 && !s.seats[me].away) B.append(nx); B.append(note, lt2); $('res').classList.add('on'); waitNote();

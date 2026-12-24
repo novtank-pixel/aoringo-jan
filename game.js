@@ -2,7 +2,7 @@
 // 役と点＝yaku.js、対局の進行＝engine.js、部屋と通信＝room.js、牌と人の絵＝hai.js、文＝words.js
 (() => {
 'use strict';
-const VER = 5, API_WEB = 'https://script.google.com/macros/s/AKfycbweqHcJ1h8VWSUajkLBRH2KvP8agJP1dnTV05ad05KDpI6vwYaKNQoa1eOixhgdYApe5A/exec';                         // API_WEB＝公開した時の中継係の宛先（空の間は、公開ページでは練習だけ）
+const VER = 6, API_WEB = 'https://script.google.com/macros/s/AKfycbweqHcJ1h8VWSUajkLBRH2KvP8agJP1dnTV05ad05KDpI6vwYaKNQoa1eOixhgdYApe5A/exec';                         // API_WEB＝公開した時の中継係の宛先（空の間は、公開ページでは練習だけ）
 const DEV = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), API = DEV ? '/api' : API_WEB;
 const E = JAN, J = JYAKU, CAST = HAI.CAST, TAU = Math.PI * 2, R = HAI.R, $ = id => document.getElementById(id);
 const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
@@ -88,7 +88,7 @@ function show() {
     else if (o.e === 'discard' || o.e === 'riichi') {
       fx.fly = { s: o.s, t: o.t, t0: now(), from: o.s === me ? lastXY : null }; snd.cut(); hold(300);
       if (o.e === 'riichi') { const line = say('riichi', o.s); waza('riichi', o.s, { line, end: () => { if (screen === 'game') bubble(o.s, line, 2400); } }); AOBGM.set('castle'); AOBGM.drums(1); }
-    } else if (o.e === 'call') { const k = o.k === 'pon' || o.k === 'chi' ? o.k : 'kan', ms = s.meld[o.s], m = (o.k === 'kakan' && ms.filter(x => x.add != null).pop()) || ms[ms.length - 1]; waza(k, o.s, { at: callXY(o.s), tiles: m ? m.t.slice() : [] }); bubble(o.s, say(k, o.s), 1900); hold(k === 'kan' ? 1300 : 850); }
+    } else if (o.e === 'call') { const k = o.k === 'pon' || o.k === 'chi' ? o.k : 'kan', ms = s.meld[o.s], m = (o.k === 'kakan' && ms.filter(x => x.add != null).pop()) || ms[ms.length - 1]; waza(k, o.s, { at: callXY(o.s), tiles: m ? m.t.slice() : [] }); bubble(o.s, say(k, o.s), 3900); hold(k === 'kan' ? 1300 : 850); }
     else if (o.e === 'away') toast(label(o.s) + 'さんは「おまかせ」中です'); else if (o.e === 'back') toast(label(o.s) + 'さんがもどりました');
     else if (o.e === 'end') {
       const r = o.r; mode = ''; sel = null;

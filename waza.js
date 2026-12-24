@@ -84,19 +84,20 @@ function others(f, t, t0, al) {                      // ツモの時：ほかの
 }
 
 // ---------- 場面ごとの流れ ----------
+const YOMU = 2;                                     // セリフを読むために足している秒数
 const at = (t, fn) => cues.push([t, fn]);
 const slam = (t0, n, gap, x, y, p, col) => { for (let i = 0; i < n; i++) at(t0 + i * gap + 0.1, () => hit(i === n - 1 ? p : p * 0.5, i === n - 1 ? x : null, y, col)); };
 function setup() {
   const k = q.kind, c = q.char, tall = H > W, yb = H * (tall ? 0.4 : 0.42), bx = W * (tall ? 0.655 : 0.64), a = ACC[c], S = q.snd;
   if (k === 'riichi') {
-    len = 2.75; at(0, () => S.shu(0)); at(0.42, () => S.kira()); at(0.66, () => S.shu(1)); slam(0.8, 3, 0.14, bx, yb, 0.75, '#ffb52e'); at(1.2, () => { shards(bx, yb, 26, 430 * u, ['#fff', a, '#ffe27a'], ICON[c]); S.fan(0); }); at(1.24, () => S.talk(c, q.line)); at(1.86, () => { const [x, y] = q.mid; ring(x, y, 95 * u, '#fff', 0.8); shards(x, y, 12, 210 * u, ['#fff', '#ff5a7d'], 'star'); S.stick(); if (!q.calm) shake = Math.max(shake, 0.3); });
+    len = 2.75 + YOMU; at(0, () => S.shu(0)); at(0.42, () => S.kira()); at(0.66, () => S.shu(1)); slam(0.8, 3, 0.14, bx, yb, 0.75, '#ffb52e'); at(1.2, () => { shards(bx, yb, 26, 430 * u, ['#fff', a, '#ffe27a'], ICON[c]); S.fan(0); }); at(1.24, () => S.talk(c, q.line)); at(1.86, () => { const [x, y] = q.mid; ring(x, y, 95 * u, '#fff', 0.8); shards(x, y, 12, 210 * u, ['#fff', '#ff5a7d'], 'star'); S.stick(); if (!q.calm) shake = Math.max(shake, 0.3); });
   } else if (k === 'ron' || k === 'tsumo') {
     const p0 = q.brief ? 0 : k === 'ron' ? 0.95 : 1.05, [x, y] = q.at; q.p0 = p0;
     if (!q.brief && k === 'ron') { at(0, () => S.rise()); at(0.34, () => { bolt(q.from[0], q.from[1], x, y, a); bolt(q.from[0], q.from[1], x, y, '#fff', 0.24, 0.7); flash(0.75); zoom = 1; S.bari(); }); at(0.46, () => { hit(1, x, y, '#ff4466'); ring(x, y, 120 * u, '#fff', 1.2); shards(x, y, 34, 520 * u, ['#fff', '#ffe27a', '#ff4466', a], ICON[c]); }); }
     if (!q.brief && k === 'tsumo') { at(0, () => S.rise()); at(0.5, () => { hit(1, x, y, '#ffd23c'); ring(x, y, 130 * u, '#fff', 1.3); flash(0.7); zoom = 0.7; shards(x, y, 40, 560 * u, ['#fff', '#ffe27a', '#ffd23c', a], ICON[c]); }); at(0.62, () => S.kira()); }
     at(p0, () => S.shu(1)); slam(p0 + 0.14, 2, 0.14, bx, yb, 1, k === 'ron' ? '#ff4466' : '#ffd23c'); at(p0 + 0.42, () => { flash(0.35); shards(bx, yb, 34, 540 * u, ['#fff', a, '#ffe27a'], ICON[c]); S.fan(1); }); at(p0 + 0.52, () => S.talk(c, q.line)); if (q.loser) at(p0 + 1.0, () => S.gan());
-    len = p0 + 2.3; if (q.rank) { q.r0 = p0 + 1.35; at(q.r0 + 0.1, () => { hit(0.9, bx, yb, '#ffe27a'); shards(bx, yb, 24, 480 * u, ['#ffe27a', '#fff'], 'star'); }); len = p0 + 2.8; }
-    if (q.yaku) { const n = [...q.yaku].length, y0 = p0 + 2.3, g = Math.min(0.26, 1.5 / n); q.y0 = y0; q.yg = g; at(y0, () => { S.rise(); }); for (let i = 0; i < n; i++) at(y0 + 0.5 + i * g + 0.1, () => { hit(0.55, W / 2, H * 0.44, '#ffd23c'); if (i % 2 === 0) bolt(rnd(0, W), 0, W / 2 + rnd(-0.25, 0.25) * W, H * 0.44, i % 4 ? '#ffe27a' : '#ff8fb1'); }); const e = y0 + 0.5 + n * g + 0.3; q.y1 = e; at(e + 0.1, () => { hit(1, W / 2, H * 0.44, '#ff5a7d'); flash(0.8); zoom = 0.8; S.fan(2); shards(W / 2, H * 0.44, 60, 700 * u, ['#ff8fb1', '#ffe27a', '#9be15d', '#8fd3ff', '#d6a8ff'], 'star'); }); len = e + 1.7; }
+    len = p0 + 2.3 + YOMU; if (q.rank) { q.r0 = p0 + 1.35; at(q.r0 + 0.1, () => { hit(0.9, bx, yb, '#ffe27a'); shards(bx, yb, 24, 480 * u, ['#ffe27a', '#fff'], 'star'); }); len = p0 + 2.8 + YOMU; }
+    if (q.yaku) { const n = [...q.yaku].length, y0 = p0 + 2.3 + YOMU, g = Math.min(0.26, 1.5 / n); q.y0 = y0; q.yg = g; at(y0, () => { S.rise(); }); for (let i = 0; i < n; i++) at(y0 + 0.5 + i * g + 0.1, () => { hit(0.55, W / 2, H * 0.44, '#ffd23c'); if (i % 2 === 0) bolt(rnd(0, W), 0, W / 2 + rnd(-0.25, 0.25) * W, H * 0.44, i % 4 ? '#ffe27a' : '#ff8fb1'); }); const e = y0 + 0.5 + n * g + 0.3; q.y1 = e; at(e + 0.1, () => { hit(1, W / 2, H * 0.44, '#ff5a7d'); flash(0.8); zoom = 0.8; S.fan(2); shards(W / 2, H * 0.44, 60, 700 * u, ['#ff8fb1', '#ffe27a', '#9be15d', '#8fd3ff', '#d6a8ff'], 'star'); }); len = e + 1.7 + YOMU; }
   } else {
     const kan = k === 'kan', R = (kan ? 92 : 70) * u; q.at = [clamp(q.at[0], R * 1.6, W - R * 1.65), Math.max(q.at[1], R * 1.35)]; const [x, y] = q.at; len = kan ? 1.45 : 1; at(0, () => S.shu(1)); at(0.17, () => { hit(kan ? 0.8 : 0.4, x, y, INK[k][1]); shards(x, y, kan ? 28 : 14, (kan ? 430 : 300) * u, ['#fff', INK[k][1], a], ICON[c]); S.kachi(kan ? 4 : 3); if (kan) { bolt(x, -10, x, y, INK.kan[1]); S.bari(); } });
   }

@@ -2,7 +2,7 @@
 // 役と点＝yaku.js、対局の進行＝engine.js、部屋と通信＝room.js、牌と人の絵＝hai.js、文＝words.js
 (() => {
 'use strict';
-const VER = 4, API_WEB = 'https://script.google.com/macros/s/AKfycbweqHcJ1h8VWSUajkLBRH2KvP8agJP1dnTV05ad05KDpI6vwYaKNQoa1eOixhgdYApe5A/exec';                         // API_WEB＝公開した時の中継係の宛先（空の間は、公開ページでは練習だけ）
+const VER = 5, API_WEB = 'https://script.google.com/macros/s/AKfycbweqHcJ1h8VWSUajkLBRH2KvP8agJP1dnTV05ad05KDpI6vwYaKNQoa1eOixhgdYApe5A/exec';                         // API_WEB＝公開した時の中継係の宛先（空の間は、公開ページでは練習だけ）
 const DEV = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), API = DEV ? '/api' : API_WEB;
 const E = JAN, J = JYAKU, CAST = HAI.CAST, TAU = Math.PI * 2, R = HAI.R, $ = id => document.getElementById(id);
 const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
@@ -14,6 +14,7 @@ const now = () => performance.now();
 // ---------- 端末に残すもの ----------
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }, store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 保存できなくても遊べる */ } };
 const newId = () => { const a = new Uint32Array(2); crypto.getRandomValues(a); return a[0].toString(36) + a[1].toString(36); };
+const NARABI = [0, 1, 3, 4, 2, 5, 6];   // キャラ選びで並べる順（番号そのものは保存と通信に使うので変えない）
 const P = Object.assign({ id: newId(), name: '', char: 0, bgm: true, se: true, hint: true, fast: false, full: true, len: 4, level: 1 }, load('aojan_me', {}));
 if (DEV) { const q = new URLSearchParams(location.search); if (q.get('id')) { P.id = q.get('id'); P.name = q.get('id'); P.char = +(q.get('char') || 0); P.test = true; } }   // 手元の確認：1台で何人分もまねる
 if (!P.name) { try { P.name = (localStorage.getItem('aoringo_name_v1') || '').trim().slice(0, 8); } catch (e) { /* なし */ } }
@@ -319,7 +320,7 @@ $('bBgm').addEventListener('click', () => { P.bgm = !P.bgm; save(); AOBGM.on(P.b
 $('back').addEventListener('click', () => { snd.tap(); act([0, me, 'b'], false); });
 $('name').addEventListener('change', () => { P.name = $('name').value.trim().slice(0, 8); save(); $('name').classList.remove('need'); }); $('name').addEventListener('keydown', e => { if (e.key === 'Enter') $('name').blur(); });
 function title() {
-  $('name').value = P.name; const C = $('chars'); if (!C.children.length) CAST.forEach((m, i) => { const b = btn('ch', '', () => { P.char = i; save(); title(); }); b.setAttribute('aria-label', m.name); b.append(avatar(i, 56, 62, 0.48, 'idle', 'n'), el('span', m.name.length > 6 ? 'long' : '', m.name)); C.append(b); }); [...C.children].forEach((b, i) => { b.classList.toggle('on', i === P.char); b.setAttribute('aria-pressed', i === P.char); }); mark();
+  $('name').value = P.name; const C = $('chars'); if (!C.children.length) NARABI.forEach(i => { const m = CAST[i], b = btn('ch', '', () => { P.char = i; save(); title(); }); b.setAttribute('aria-label', m.name); b.append(avatar(i, 56, 62, 0.48, 'idle', 'n'), el('span', m.name.length > 6 ? 'long' : '', m.name)); C.append(b); }); [...C.children].forEach((b, k) => { const on = NARABI[k] === P.char; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); mark();
   const A = $('again'); A.replaceChildren(); const o = P.test ? null : load('aojan_room', null), q = load('aojan_solo', null); if (o && API && Date.now() - o.at < 86400000) A.append(btn('sub on', `つづき（部屋 ${o.r}）`, b => { if (ready()) enter(b, o.r); })); if (q && Date.now() - q.at < 86400000 * 3) A.append(btn('sub on', '練習のつづき', () => { if (ready()) { full(); solo(q.log); } }));
 }
 { const l = $('links'), base = DEV ? 'https://novtank-pixel.github.io/' : '../'; for (const [n, u] of [['ひとふでナイト', 'aoringo-hitofude/'], ['てわけナイト', 'aoringo-tewake/'], ['ナイトラン', 'aoringo-night-run/']]) { const a = el('a', '', n); a.href = base + u; l.append(a); } l.append(el('span', 'ver', 'ver.' + VER)); }

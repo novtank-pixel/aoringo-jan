@@ -1,0 +1,17 @@
+# 載せる物だけを許す
+*
+!.gitignore
+!.nojekyll
+!index.html
+!game.js
+!engine.js
+!yaku.js
+!room.js
+!hai.js
+!words.js
+!talk.js
+!bgm.js
+!moji.woff
+!OFL.txt
+!icon.png
+!ver.txt

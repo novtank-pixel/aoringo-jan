@@ -2,7 +2,7 @@
 // 役と点＝yaku.js、対局の進行＝engine.js、部屋と通信＝room.js、牌と人の絵＝hai.js、文＝words.js
 (() => {
 'use strict';
-const VER = 6, API_WEB = 'https://script.google.com/macros/s/AKfycbweqHcJ1h8VWSUajkLBRH2KvP8agJP1dnTV05ad05KDpI6vwYaKNQoa1eOixhgdYApe5A/exec';                         // API_WEB＝公開した時の中継係の宛先（空の間は、公開ページでは練習だけ）
+const VER = 7, API_WEB = 'https://script.google.com/macros/s/AKfycbweqHcJ1h8VWSUajkLBRH2KvP8agJP1dnTV05ad05KDpI6vwYaKNQoa1eOixhgdYApe5A/exec';                         // API_WEB＝公開した時の中継係の宛先（空の間は、公開ページでは練習だけ）
 const DEV = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), API = DEV ? '/api' : API_WEB;
 const E = JAN, J = JYAKU, CAST = HAI.CAST, TAU = Math.PI * 2, R = HAI.R, $ = id => document.getElementById(id);
 const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
@@ -302,7 +302,7 @@ function ready() { const n = $('name').value.trim().slice(0, 8); if (!n) { $('na
 const joinMe = () => link.send(['J', P.id, P.name, P.char]);
 async function wait(b, fn) { const t = b.textContent; b.disabled = true; b.textContent = 'おまちください…'; try { await fn(); } catch (e) { const no = e && e.message === 'room'; ($('join').classList.contains('on') ? $('jmsg') : $('msg')).textContent = no ? 'その番号の部屋は見つかりません' : e && e.message === 'full' ? '部屋がいっぱいです。しばらくしてからどうぞ' : 'つながりませんでした。電波を確かめて、もう一度どうぞ'; } b.disabled = false; b.textContent = t; }
 function online() { if (API) return true; $('msg').textContent = 'いっしょに遊ぶ機能は、まだ準備中です（練習はできます）'; return false; }
-$('bNew').addEventListener('click', e => { snd.tap(); if (!ready() || !online()) return; full(); wait(e.currentTarget, async () => { reset(); const r = await link.create([['O', P.len, P.level], ['J', P.id, P.name, P.char]]); store2(r); go('lobby'); }); });
+$('bNew').addEventListener('click', e => { snd.tap(); if (!ready() || !online()) return; full(); wait(e.currentTarget, async () => { reset(); const r = await link.create([['O', P.len, P.level, 1], ['J', P.id, P.name, P.char]]); store2(r); go('lobby'); }); });
 $('bJoin').addEventListener('click', () => { snd.tap(); if (!ready() || !online()) return; $('jmsg').textContent = ''; $('code').value = ''; go('join'); $('code').focus(); });
 $('jBack').addEventListener('click', () => { snd.tap(); go('title'); });
 $('jGo').addEventListener('click', e => { snd.tap(); enter(e.currentTarget, $('code').value); }); $('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('jGo').click(); });
@@ -313,7 +313,7 @@ function enter(b, v) {
   wait(b, async () => { reset(); await link.join(r); store2(r); rebuild(); if (S() && mySeat() >= 0) { begin(); if (S().seats[me].away) act([0, me, 'b'], false); } else { go('lobby'); if (!S() && !room.people.some(p => p.id === P.id) && room.people.length < 4) joinMe(); } });
 }
 function leave() { if (!link.local && S() && mySeat() >= 0 && S().phase !== 'over' && !S().seats[mySeat()].away) { const r = link.r; fetch(API, { method: 'POST', keepalive: true, body: JSON.stringify({ op: 'add', r, n: 0, ev: [0, mySeat(), 'a'] }) }).catch(() => {}); } else if (!link.local && !S()) { fetch(API, { method: 'POST', keepalive: true, body: JSON.stringify({ op: 'add', r: link.r, n: 0, ev: ['L', P.id] }) }).catch(() => {}); } link.stop(); link.r = ''; reset(); if (lock) lock.release().catch(() => {}); $('net').classList.remove('on'); go('title'); }
-function solo(log) { reset(); link.practice(newId() + newId(), log); if (!log) { link.send(['O', P.len, P.level]); joinMe(); link.send(['S', 1]); go('lobby'); } else { rebuild(); if (S()) begin(); else go('title'); } }
+function solo(log) { reset(); link.practice(newId() + newId(), log); if (!log) { link.send(['O', P.len, P.level, 1]); joinMe(); link.send(['S', 1]); go('lobby'); } else { rebuild(); if (S()) begin(); else go('title'); } }
 $('bSolo').addEventListener('click', () => { snd.tap(); if (!ready()) return; full(); solo(); }); $('bHow').addEventListener('click', () => { snd.tap(); help(); });
 const mark = () => { $('bBgm').textContent = '音楽 ' + (P.bgm ? 'オン' : 'オフ'); $('bBgm').classList.toggle('on', P.bgm); $('bFull').textContent = '全画面 ' + (P.full ? 'オン' : 'オフ'); $('bFull').classList.toggle('on', P.full); $('bFull').style.display = document.documentElement.requestFullscreen && matchMedia('(pointer:coarse)').matches ? '' : 'none'; };
 $('bBgm').addEventListener('click', () => { P.bgm = !P.bgm; save(); AOBGM.on(P.bgm); mark(); }); $('bFull').addEventListener('click', () => { snd.tap(); P.full = !P.full; save(); mark(); if (!P.full && document.fullscreenElement) document.exitFullscreen(); });
@@ -336,7 +336,7 @@ function lobby() {
   }
   $('lTitle').textContent = '部屋の番号'; $('lStart').style.display = '';
   for (let i = 0; i < 4; i++) { const p = room.people[i], d = el('div', 'seat' + (p ? '' : ' cpu')); if (p) { d.append(avatar(p.char, 50, 54, 0.42, 'wave', 'joy')); const sp = el('span', '', p.name + (p.id === P.id ? '（あなた）' : '')); sp.append(el('i', '', CAST[p.char].name + (i ? '' : '・部屋をつくった人'))); d.append(sp); } else { const c = el('canvas'); c.style.opacity = 0; d.append(c, el('span', '', 'あき')); d.lastChild.append(el('i', '', 'コンピューターが入ります')); } L2.append(d); }
-  const host = mine === 0, set = (n, v) => { if (!host) return; P[n] = v; save(); act(['O', P.len, P.level], false); room.opt = { len: P.len, level: P.level }; lobbyKey = ''; };
+  const host = mine === 0, set = (n, v) => { if (!host) return; P[n] = v; save(); act(['O', P.len, P.level, 1], false); room.opt = { len: P.len, level: P.level, weak: 1 }; lobbyKey = ''; };
   for (const [t, n, v] of [['短い（東風戦）', 'len', 4], ['長い（半荘戦）', 'len', 8], ['相手 やさしい', 'level', 0], ['相手 ふつう', 'level', 1]]) { const b = btn('sub' + (room.opt[n] === v ? ' on' : ''), t, () => set(n, v)); b.disabled = !host && room.opt[n] !== v; O.append(b); }
   $('lNote').textContent = mine < 0 ? 'この部屋は満席です。' : host ? 'そろったら「はじめる」を押してください。' : `${room.people[0].name}さんが始めるのを待っています。`; $('lStart').disabled = !host; $('lStart').style.display = host ? '' : 'none';
 }

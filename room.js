@@ -1,5 +1,5 @@
 // まーじゃんナイト：部屋。出来事の列を中継係とやりとりし、順番どおりに対局へ流す。
-// 出来事：['H',種] ['J',id,名前,キャラ] ['L',id] ['O',長さ,強さ] ['S',何試合目] ['N',何試合目] ['M',id,ひとこと] ['T',id,席,名前]  と、対局の出来事 [番,席,種類,…]
+// 出来事：['H',種] ['J',id,名前,キャラ] ['L',id] ['O',長さ,強さ,みにぃを弱くするか（ver.7から1。前の版で始めた対局は無しのまま続けられる）] ['S',何試合目] ['N',何試合目] ['M',id,ひとこと] ['T',id,席,名前]  と、対局の出来事 [番,席,種類,…]
 (function (root) {
 'use strict';
 const E = root.JAN, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -10,7 +10,7 @@ function feed(R, ev) {                               // 通ったら true
   if (k === 'H') { R.seed = String(ev[1]); return true; }
   if (k === 'J') { const p = R.people.find(x => x.id === ev[1]); if (R.S) return false; const name = String(ev[2]).slice(0, 8), char = Math.max(0, Math.min(6, ev[3] | 0)); if (p) { p.name = name; p.char = char; return true; } if (R.people.length >= 4) return false; R.people.push({ id: String(ev[1]), name, char }); return true; }
   if (k === 'L') { if (R.S) return false; const n = R.people.length; R.people = R.people.filter(x => x.id !== ev[1]); return R.people.length < n; }
-  if (k === 'O') { if (R.S) return false; R.opt = { len: ev[1] === 8 ? 8 : 4, level: ev[2] ? 1 : 0 }; return true; }
+  if (k === 'O') { if (R.S) return false; R.opt = { len: ev[1] === 8 ? 8 : 4, level: ev[2] ? 1 : 0, weak: ev[3] ? 1 : 0 }; return true; }
   if (k === 'S') { if (R.S || ev[1] !== R.game + 1 || !R.people.length) return false; R.game++; R.S = E.start(R.seed + '#' + R.game, R.people, R.opt); return true; }
   if (k === 'N') { if (!R.S || R.S.phase !== 'over' || ev[1] !== R.game) return false; R.S = null; return true; }
   // 途中から：コンピューターか「おまかせ」の席に、人が入る ['T', id, 席, 名前]

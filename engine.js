@@ -23,11 +23,12 @@ function start(seed, people, opt) {
   const seats = people.slice(0, 4).map(p => ({ id: p.id, name: p.name, char: p.char, cpu: false, away: false, nocall: false }));
   while (seats.length < 4) seats.push({ id: '', name: '', char: free.shift(), cpu: true, away: false, nocall: false });
   shuffle(seats, f);
-  const S = { seed, q: 0, seats, len: opt.len === 8 ? 8 : 4, level: opt.level ? 1 : 0, kyoku: 0, honba: 0, sticks: 0, score: [25000, 25000, 25000, 25000], no: 0, out: [], log: [] };
+  const S = { seed, q: 0, seats, len: opt.len === 8 ? 8 : 4, level: opt.level ? 1 : 0, weak: opt.weak ? 1 : 0, kyoku: 0, honba: 0, sticks: 0, score: [25000, 25000, 25000, 25000], no: 0, out: [], log: [] };
   deal(S); return S;
 }
 const dealer = S => S.kyoku % 4, seatWind = (S, s) => (s - dealer(S) + 4) % 4, roundWind = S => Math.floor(S.kyoku / 4);
 const left = S => 122 - S.kans - S.pos;
+const yowai = (S, s) => S.weak && S.seats[s].cpu && S.seats[s].char === 2;   // みにぃ（コンピューターの時）だけ、うんと弱い
 const auto1 = (S, s) => S.seats[s].cpu || S.seats[s].away;
 
 function deal(S) {
@@ -215,11 +216,11 @@ function danger(S, s, k, vis) {                      // リーチしている人
   return d;
 }
 // 切る牌の候補を良い順に。各候補に、あと何枚で聴牌か(sh)・受け入れの枚数(uke)・点(score) を付ける
-function choices(S, s, level) {
+function choices(S, s, calm) {                        // calm＝リーチを気にしない
   const h = full(S, s), M = S.meld[s].length, vis = seen(S, s), c = count(h), dora = doraInd(S).map(t => doraOf(ty(t))), okT = acts(S, s).discard, kinds = new Map();
   for (const t of okT) { const k = ty(t); if (!kinds.has(k) || (J.RED.has(kinds.get(k)) && !J.RED.has(t))) kinds.set(k, t); }   // 同じなら赤は残す
   const open = S.meld[s].some(m => m.k !== 'ankan'), yk = S.meld[s].some(m => m.k !== 'chi' && worth(S, s, ty(m.t[0]))), handYk = [27, 28, 29, 30, 31, 32, 33].some(k => c[k] >= 2 && worth(S, s, k));
-  const tan = open && !yk && !handYk, threat = [0, 1, 2, 3].some(o => o !== s && S.riichi[o]), L = [];
+  const tan = open && !yk && !handYk, threat = !calm && [0, 1, 2, 3].some(o => o !== s && S.riichi[o]), L = [];
   for (const [k, t] of kinds) { c[k]--; const sh = shanten(c, M); L.push({ k, t, sh, uke: 0, list: [] }); c[k]++; }
   const min = Math.min(...L.map(x => x.sh));
   for (const x of L) {
@@ -234,19 +235,20 @@ function choices(S, s, level) {
   }
   return L.sort((a, b) => b.score - a.score || a.t - b.t);
 }
+const WEAK = [0.4, 3, 0.5];                          // みにぃ：良くない牌を切る割合・何番目までの牌を切るか・リーチを忘れる割合
 function auto(S) {
   if (S.phase === 'act') {
     const s = S.turn;
     if (!auto1(S, s)) {                              // 人がリーチしたあとは、何もできない牌なら自動で切る
       if (S.riichi[s] && S.drawn != null) { const o = acts(S, s); if (!o.tsumo && !o.kan.length) return [S.q, s, 'd', S.drawn]; } return null;
     }
-    const o = acts(S, s), easy = S.seats[s].cpu && !S.level, f = rng(S.seed + '/c/' + S.no + '/' + S.q);
+    const o = acts(S, s), weak = yowai(S, s), easy = weak || S.seats[s].cpu && !S.level, f = rng(S.seed + '/c/' + S.no + '/' + S.q);
     if (o.tsumo) return [S.q, s, 't']; if (S.riichi[s]) return [S.q, s, 'd', S.drawn];
     if (o.kyushu && shanten(count(full(S, s)), 0) > 3) return [S.q, s, 'x'];
     const threat = [0, 1, 2, 3].some(x => x !== s && S.riichi[x]);
     if (o.kan.length && !threat && !easy) for (const k of o.kan) { const c = count(full(S, s)), M = S.meld[s].length, before = shanten(c, M), an = c[k] === 4; c[k] = 0; if (shanten(c, M + (an ? 1 : 0)) <= before) return [S.q, s, 'k', k]; }
-    const L = choices(S, s); let x = L[0]; if (easy && L[1] && L[1].sh === x.sh && x.sh > 0 && f() < 0.35) x = L[1];
-    if (o.riichi.includes(x.t) && x.uke > 0 && !(easy && f() < 0.4)) return [S.q, s, 'r', x.t];
+    const L = choices(S, s, weak); let x = L[0]; if (weak) { const r = f(); if (x.sh > 0 && r < WEAK[0]) x = L[Math.min(L.length - 1, 1 + Math.floor(f() * WEAK[1]))]; } else if (easy && L[1] && L[1].sh === x.sh && x.sh > 0 && f() < 0.35) x = L[1];
+    if (o.riichi.includes(x.t) && x.uke > 0 && !(easy && f() < (weak ? WEAK[2] : 0.4))) return [S.q, s, 'r', x.t];
     return [S.q, s, 'd', x.t];
   }
   if (S.phase === 'claim') { for (let i = 1; i < 4; i++) { const s = (S.last.s + i) % 4; if (S.pend[s] && !S.ans[s] && auto1(S, s)) return claim(S, s, S.pend[s]); } return null; }
@@ -254,7 +256,7 @@ function auto(S) {
   return null;
 }
 function claim(S, s, o) {
-  const pass = [S.q, s, 'p']; if (o.ron) return [S.q, s, 'R']; if (S.seats[s].cpu && !S.level || S.seats[s].away) return pass;   // やさしい相手は鳴かない
+  const pass = [S.q, s, 'p']; if (o.ron) return [S.q, s, 'R']; if (S.seats[s].cpu && !S.level || S.seats[s].away || yowai(S, s)) return pass;   // やさしい相手は鳴かない
   if ([0, 1, 2, 3].some(x => x !== s && S.riichi[x])) return pass;
   const k = ty(S.last.t), c = count(S.hand[s]), M = S.meld[s].length, now = shanten(c, M), had = S.meld[s].some(m => m.k !== 'chi' && worth(S, s, ty(m.t[0]))), w = worth(S, s, k);
   const after = use => { const d = c.slice(); for (const t of use) d[ty(t)]--; let b = 9; for (let i = 0; i < 34; i++) if (d[i]) { d[i]--; b = Math.min(b, shanten(d, M + 1)); d[i]++; } return b; };

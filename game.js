@@ -2,7 +2,7 @@
 // 役と点＝yaku.js、対局の進行＝engine.js、部屋と通信＝room.js、牌と人の絵＝hai.js、文＝words.js
 (() => {
 'use strict';
-const VER = 12, API_WEB = 'https://script.google.com/macros/s/AKfycbweqHcJ1h8VWSUajkLBRH2KvP8agJP1dnTV05ad05KDpI6vwYaKNQoa1eOixhgdYApe5A/exec';                         // API_WEB＝公開した時の中継係の宛先（空の間は、公開ページでは練習だけ）
+const VER = 13, OSOI = 60000, API_WEB = 'https://script.google.com/macros/s/AKfycbweqHcJ1h8VWSUajkLBRH2KvP8agJP1dnTV05ad05KDpI6vwYaKNQoa1eOixhgdYApe5A/exec';                         // API_WEB＝公開した時の中継係の宛先（空の間は、公開ページでは練習だけ）
 const DEV = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), API = DEV ? '/api' : API_WEB;
 const E = JAN, J = JYAKU, CAST = HAI.CAST, TAU = Math.PI * 2, R = HAI.R, $ = id => document.getElementById(id);
 const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
@@ -232,7 +232,7 @@ function cutTile(z) { lastXY = [z.x, z.y, L.hand.tw]; play(mode === 'riichi' ? '
 function waiting() { const s = S(); if (!s) return []; if (s.phase === 'act') return isAuto(s.turn) ? [] : [s.turn]; if (s.phase === 'claim') return Object.keys(s.pend || {}).map(Number).filter(i => !s.ans[i] && !isAuto(i)); if (s.phase === 'end') return [0, 1, 2, 3].filter(i => !s.ok[i] && !isAuto(i)); return []; }
 const kinds = (ids, w) => { const e = el('span', 'tl'); ids.forEach(q => e.append(HAI.el(q, w))); return e; };
 function sync() {
-  if (screen === 'lobby') { lobby(); return; } const s = S(); if (!s) { if (screen === 'game') go('lobby'); return; } me = mySeat(); const w = waiting(), wk = s.no + '/' + s.q + '/' + w.join(); if (wk !== waitKey) { waitKey = wk; waitAt = now(); } const late = now() - waitAt > 30000, busy = now() < holdUntil || WAZA.big;
+  if (screen === 'lobby') { lobby(); return; } const s = S(); if (!s) { if (screen === 'game') go('lobby'); return; } me = mySeat(); const w = waiting(), wk = s.no + '/' + s.q + '/' + w.join(); if (wk !== waitKey) { waitKey = wk; waitAt = now(); } const late = now() - waitAt > OSOI, busy = now() < holdUntil || WAZA.big;
   if (s.phase === 'end' && !busy && resShown <= 0 && !fx.cut && !WAZA.on && !HANABI.on) { resShown = 1; result(0); } if (s.phase === 'end' && s.ok[me] === 0 && resShown > 0 && now() - waitAt > 60000 && sentQ !== s.q) play('n');
   const k = [s.no, s.q, s.phase, s.turn, sel, mode, tip, sentQ, late, busy && s.phase !== 'act', w.join(), me, me >= 0 && s.seats[me].away, P.hint, Object.keys(s.ans).length, hiddenHint].join('|'); if (k === key) return; key = k;
   const A = $('act'), T = $('stat'); A.replaceChildren(); T.replaceChildren(); const d = $('dora'); d.replaceChildren(el('span', '', 'ドラ')); E.doraInd(s).forEach(q => { const x = J.doraOf(q >> 2); d.append(HAI.el(x * 4 + (x < 27 && x % 9 === 4 ? 1 : 0), PAD ? 32 : 21)); });
@@ -266,7 +266,7 @@ function info(T, s) {                                // 手の進み具合・待
 const prog = sh => sh <= 0 ? ['あと1枚の形（聴牌）！ 切る牌をえらぼう'] : ['聴牌まで あと', el('b', '', String(sh)), '枚'];
 
 // ---------- 1局の結果 ----------
-function waitNote() { const b = $('resNote'); if (!b) return; const s = S(), w = waiting(); b.textContent = me >= 0 && s.ok[me] === 0 && sentQ !== s.q ? '' : w.length ? w.map(label).join('さん・') + 'さんを待っています…' : ''; const n = $('resNext'); if (n && (sentQ === s.q || (me >= 0 && s.ok[me]))) n.style.display = 'none'; const l = $('resLate'); if (l) { l.replaceChildren(); if (now() - waitAt > 30000) w.filter(i => i !== me).slice(0, 2).forEach(i => l.append(btn('sub', label(i) + 'さんを おまかせに', () => act([0, i, 'a'], false)))); } }
+function waitNote() { const b = $('resNote'); if (!b) return; const s = S(), w = waiting(); b.textContent = me >= 0 && s.ok[me] === 0 && sentQ !== s.q ? '' : w.length ? w.map(label).join('さん・') + 'さんを待っています…' : ''; const n = $('resNext'); if (n && (sentQ === s.q || (me >= 0 && s.ok[me]))) n.style.display = 'none'; const l = $('resLate'); if (l) { l.replaceChildren(); if (now() - waitAt > OSOI) w.filter(i => i !== me).slice(0, 2).forEach(i => l.append(btn('sub', label(i) + 'さんを おまかせに', () => act([0, i, 'a'], false)))); } }
 function result(n) {
   const s = S(), r = s.result, B = $('resBox'); B.replaceChildren(); const sw = Math.min(W - 60, L.tall || PAD ? 480 : 620);
   if (r.wins && n < r.wins.length) {

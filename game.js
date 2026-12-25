@@ -2,7 +2,7 @@
 // 役と点＝yaku.js、対局の進行＝engine.js、部屋と通信＝room.js、牌と人の絵＝hai.js、文＝words.js
 (() => {
 'use strict';
-const VER = 7, API_WEB = 'https://script.google.com/macros/s/AKfycbweqHcJ1h8VWSUajkLBRH2KvP8agJP1dnTV05ad05KDpI6vwYaKNQoa1eOixhgdYApe5A/exec';                         // API_WEB＝公開した時の中継係の宛先（空の間は、公開ページでは練習だけ）
+const VER = 8, API_WEB = 'https://script.google.com/macros/s/AKfycbweqHcJ1h8VWSUajkLBRH2KvP8agJP1dnTV05ad05KDpI6vwYaKNQoa1eOixhgdYApe5A/exec';                         // API_WEB＝公開した時の中継係の宛先（空の間は、公開ページでは練習だけ）
 const DEV = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), API = DEV ? '/api' : API_WEB;
 const E = JAN, J = JYAKU, CAST = HAI.CAST, TAU = Math.PI * 2, R = HAI.R, $ = id => document.getElementById(id);
 const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
@@ -323,7 +323,7 @@ function title() {
   $('name').value = P.name; const C = $('chars'); if (!C.children.length) NARABI.forEach(i => { const m = CAST[i], b = btn('ch', '', () => { P.char = i; save(); title(); }); b.setAttribute('aria-label', m.name); b.append(avatar(i, 56, 62, 0.48, 'idle', 'n'), el('span', m.name.length > 6 ? 'long' : '', m.name)); C.append(b); }); [...C.children].forEach((b, k) => { const on = NARABI[k] === P.char; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); mark();
   const A = $('again'); A.replaceChildren(); const o = P.test ? null : load('aojan_room', null), q = load('aojan_solo', null); if (o && API && Date.now() - o.at < 86400000) A.append(btn('sub on', `つづき（部屋 ${o.r}）`, b => { if (ready()) enter(b, o.r); })); if (q && Date.now() - q.at < 86400000 * 3) A.append(btn('sub on', '練習のつづき', () => { if (ready()) { full(); solo(q.log); } }));
 }
-{ const l = $('links'), base = DEV ? 'https://novtank-pixel.github.io/' : '../'; for (const [n, u] of [['ひとふでナイト', 'aoringo-hitofude/'], ['てわけナイト', 'aoringo-tewake/'], ['ナイトラン', 'aoringo-night-run/']]) { const a = el('a', '', n); a.href = base + u; l.append(a); } l.append(el('span', 'ver', 'ver.' + VER)); }
+{ const l = $('links'), base = DEV ? 'https://novtank-pixel.github.io/' : '../'; for (const [n, u] of [['ひとふでナイト', 'aoringo-hitofude/'], ['てわけナイト', 'aoringo-tewake/'], ['ナイトラン', 'aoringo-night-run/'], ['ダウンヒルナイト', 'aoringo-bike/']]) { const a = el('a', '', n); a.href = base + u; l.append(a); } l.append(el('span', 'ver', 'ver.' + VER)); }
 
 // ---------- 待ち合わせ ----------
 let lobbyKey = '';
